@@ -195,8 +195,8 @@ have to be confirmed on a real message. Nothing of it is in the Starknet registr
 
 ## Running it
 
-You need Noir 1.0.0, Barretenberg 6.0.0, Scarb 2.21.0, Starknet Foundry 0.64.1 with
-universal-sierra-compiler, Garaga built from commit `d97b4d3`, starknet-devnet 0.10.1, and Python
+You need Noir 1.0.0, Barretenberg 6.0.0, Scarb 2.22.0, Starknet Foundry 0.64.1 with
+universal-sierra-compiler, Garaga built from commit `d97b4d3`, starknet-devnet 0.12.0, and Python
 3.12 with `lxml` and `cryptography`. `tools/toolchain.env` puts them on the path and expects this
 layout (set `PF_TOOLCHAIN` to use another directory than `~/.pf-toolchain`):
 
@@ -204,15 +204,18 @@ layout (set `PF_TOOLCHAIN` to use another directory than `~/.pf-toolchain`):
 |---|---|---|
 | `nargo/bin/nargo` | Noir 1.0.0, from the `noir-lang/noir` release | everything |
 | `bb/bb` | Barretenberg 6.0.0 | proving and verifying |
-| `scarb/bin/scarb` | Scarb 2.21.0, from the `software-mansion/scarb` release | contracts |
+| `scarb/bin/scarb` | Scarb 2.22.0, from the `software-mansion/scarb` release | contracts |
 | `snfoundry/bin/snforge`, `sncast` | Starknet Foundry 0.64.1 | contract tests, local network run |
-| `usc/bin/universal-sierra-compiler` | 2.10.3 | contract tests |
-| `devnet/starknet-devnet` | 0.10.1, from the `0xSpaceShard/starknet-devnet` release | local network run |
+| `usc/bin/universal-sierra-compiler` | 2.11.0 | contract tests |
+| `devnet/starknet-devnet` | 0.12.0, from the `software-mansion/starknet-devnet` release | local network run |
 | `garaga/`, `garaga-venv/bin/garaga` | Garaga at commit `d97b4d3269fe`, installed from source into its own Python environment | regenerating the verifiers |
 | `rustup/`, `cargo/` | Rust | building Garaga and snforge's Scarb plugin |
 
 The versions belong together: Garaga at that commit generates verifiers for proofs of
-Barretenberg 6.0.0, and Noir 1.0.0 is what that Barretenberg reads.
+Barretenberg 6.0.0, and Noir 1.0.0 is what that Barretenberg reads. Scarb 2.22.0 is there because
+it emits classes of Sierra 1.10, the version we saw mainnet take; Garaga's Cairo sources need a
+patch of two lines to build for it, which `tools/starknet/garaga.sh` fetches and applies
+(`starknet/README.md` says what the patch does and who has checked it).
 
 ```sh
 . tools/toolchain.env
@@ -336,15 +339,21 @@ On Starknet each kind of proof is accepted in one transaction: about 865M L2 gas
 of 1.11 * 10^9 per transaction. The figures are from the public test network (Sepolia, run of
 24 Nov 2026 with invented invoices; addresses and fees in `starknet/README.md`) and agree with a
 local network to within a quarter of a percent. The on-chain cost of an aggregate does not grow
-with the number of invoices. Nothing has been deployed to mainnet.
+with the number of invoices.
 
-The contracts of that run were built from the circuits as they stood on 24 Nov 2026. A verifier
-holds the verification key of its circuit, and the registry holds the values an aggregate must
-name for the circuits it was built from, so a later change to one of these circuits leaves the
-contracts on Sepolia behind until they are declared again; `starknet/README.md` lists the class
-hashes to compare. That happened once: the registry of the first run (20 Nov 2026) accepts
-proofs of the circuits of that day only. The circuits about one buyer for longer requests and
-the Albanian circuits have no verifier and are not on Sepolia.
+On 30 Nov 2026 the same flow ran on Starknet mainnet as a demonstration, again with invented
+invoices: 864M, 861M and 821M L2 gas, and 25 to 26 STRK for a proof at the gas price of that day.
+Nobody uses that registry. Its address, the transactions and what the run cost are in
+`starknet/README.md`, with the one change we had to make to Garaga to build for mainnet.
+
+The contracts of the Sepolia run were built from the circuits as they stood on 24 Nov 2026, and
+so were the ones on mainnet. A verifier holds the verification key of its circuit, and the
+registry holds the values an aggregate must name for the circuits it was built from, so a later
+change to one of these circuits leaves the contracts already declared behind until they are
+declared again; `starknet/README.md` lists the class hashes to compare. That happened once: the
+registry of the first run (20 Nov 2026) accepts proofs of the circuits of that day only. The
+circuits about one buyer for longer requests and the Albanian circuits have no verifier and are
+on neither network.
 
 ## Limits
 
@@ -375,7 +384,7 @@ the Albanian circuits have no verifier and are not on Sepolia.
   requests only. The four circuits for longer requests have none, so their proofs are checked
   off chain (`pf.py verify`) and cannot be recorded in the registry. The reason is cost: every
   verifier is a contract of its own, and declaring one took about 135 test tokens on Sepolia
-  (`starknet/README.md`).
+  and about 141 STRK on mainnet (`starknet/README.md`).
 - Times are read in every spelling the schema allows, in the header and on the invoice: UTC
   written with `Z` (what at least one open-source library for the Montenegrin service,
   OpenMicroFiscal, writes) or any offset up to 14 hours either way (one of the two invoice

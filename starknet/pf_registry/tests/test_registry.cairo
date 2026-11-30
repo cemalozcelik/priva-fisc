@@ -65,7 +65,6 @@ enum Wrong {
 /// Deploys the registry with the circuit key hashes named by the aggregate fixture, except the one
 /// selected by `wrong`.
 fn setup_with(wrong: Wrong) -> Setup {
-    declare("UniversalECIP").unwrap();
     let batch_class = *declare("PfBatchK10Verifier").unwrap().contract_class().class_hash;
     let aggregate_class = *declare("PfAggTopVerifier").unwrap().contract_class().class_hash;
     let batch_values = values_of(batch_class, batch_proof());

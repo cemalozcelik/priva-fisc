@@ -1,22 +1,27 @@
 #!/bin/sh
-# The flow of devnet_demo.sh on a PUBLIC test network (Starknet Sepolia): deploy the account if
-# needed, declare the ECIP helper, the verifiers and the registry, deploy the registry, list the
-# authority key, submit a 10-invoice batch proof, a proof about 3 invoices issued to one buyer and
-# a 25-invoice aggregate proof, and show that presenting the same invoices again is refused, also
-# when they come back in another kind of proof. The invoices are invented and signed by throw-away
-# keys; nothing from a real taxpayer is used.
+# The flow of devnet_demo.sh on a PUBLIC network: deploy the account if needed, declare the
+# verifiers and the registry, deploy the registry, list the authority key, submit a 10-invoice
+# batch proof, a proof about 3 invoices issued to one buyer and a 25-invoice aggregate proof, and
+# show that presenting the same invoices again is refused, also when they come back in another
+# kind of proof. The invoices are invented and signed by throw-away keys; nothing from a real
+# taxpayer is used.
 #
 #   . tools/toolchain.env && sh tools/starknet/sepolia_demo.sh
+#
+# The network is Starknet Sepolia unless a node of another one is named in PF_RPC_URL (with
+# PF_ACCOUNT, PF_STATE and PF_EXPLORER to match). The demonstration on mainnet of 30 Nov 2026 went
+# through this flow; starknet/README.md says how.
 #
 # The account is an sncast account (name in PF_ACCOUNT, default pf-demo). Its key lives in sncast's
 # accounts file, never in this repository. Create it once with
 #   sncast account create --network sepolia --name pf-demo
-# and send test STRK to the address it prints. The run of 20 Nov 2026 took 545 STRK at a gas price
-# of about 28 * 10^9 fri: about 135 STRK to declare each of the three verifiers, 53 for the ECIP
-# helper, 17 for the registry, about 24 for each proof. The run of 24 Nov 2026, after the circuits
-# had changed, took 498 STRK at 28.4 * 10^9 fri: the helper was already declared and the account
-# already there. PF_SKIP_AGGREGATE=1 and PF_SKIP_ONE_BUYER=1 each leave out one kind of proof and
-# its verifier, about 160 STRK; with both the run takes about 230 STRK.
+# and send test STRK to the address it prints. On Sepolia the run of 20 Nov 2026 took 545 STRK at
+# a gas price of about 28 * 10^9 fri and the run of 24 Nov 2026 498 STRK; the first of them paid
+# 53 STRK for a helper class of Garaga's, which is no longer declared because the verifiers do
+# not call it. On mainnet the run took 520 STRK at 30.5 * 10^9 fri: about 141 STRK to declare
+# each of the three verifiers, 19 for the registry, 25 to 26 for each proof. PF_SKIP_AGGREGATE=1
+# and PF_SKIP_ONE_BUYER=1 each leave out one kind of proof and its verifier, about 165 STRK; with
+# both the run takes about 190 STRK.
 #
 # The script can be run again after a failure: a class that is already declared is reused, so is a
 # registry already deployed by an earlier run (its address is kept in PF_STATE), and a proof the
@@ -39,6 +44,13 @@ REASON="$(python3 -c 'print(b"invoice already presented".hex())')"
 # (seen 20 Nov 2026). So a proof is first estimated without being sent, then sent with the bounds
 # worked out here: every estimate plus a half, the L2 gas held at PF_L2_GAS.
 L2_GAS="${PF_L2_GAS:-1200000000}"
+# A class is declared with bounds worked out here too, and no estimate is asked for: on 30 Nov 2026
+# the public mainnet nodes we tried could not estimate the fee of a class of Sierra 1.10 (they
+# compile it with an older compiler, which fails). The prices are those of the latest block plus
+# a half; the L2 gas is bounded by PF_VERIFIER_L2_GAS for a verifier and PF_REGISTRY_L2_GAS for
+# the registry (declaring took 4.64 * 10^9 and 0.62 * 10^9 on mainnet).
+VERIFIER_L2_GAS="${PF_VERIFIER_L2_GAS:-5600000000}"
+REGISTRY_L2_GAS="${PF_REGISTRY_L2_GAS:-800000000}"
 bounds() { python3 -c '
 import sys, json
 e = json.loads(sys.stdin.read().strip().splitlines()[-1]); cap = int(sys.argv[1])
@@ -48,6 +60,7 @@ if num("l2_gas_consumed") > cap: sys.exit("the proof takes %d L2 gas, over the b
 print("--l1-gas %d --l1-gas-price %d --l2-gas %d --l2-gas-price %d --l1-data-gas %d --l1-data-gas-price %d" % (
     up("l1_gas_consumed"), up("l1_gas_price"), min(up("l2_gas_consumed"), cap), up("l2_gas_price"),
     up("l1_data_gas_consumed"), up("l1_data_gas_price")))' "$L2_GAS"; }
+sh "$ROOT/tools/starknet/garaga.sh" >/dev/null
 cd "$ROOT/starknet/pf_registry"
 
 u256_of_file() { python3 -c 'import sys; v=int.from_bytes(open(sys.argv[1],"rb").read(),"big"); print(hex(v & ((1<<128)-1)), hex(v>>128))' "$1"; }
@@ -81,7 +94,7 @@ ADDR="$(sncast $FILE account list 2>/dev/null | awk -v n="$ACCOUNT" '$0 ~ "^- "n
 # shellcheck disable=SC2086
 BAL="$(sncast $FILE --account "$ACCOUNT" get balance $NET 2>&1 | sed -n 's/^Balance: *\([0-9]*\) fri.*/\1/p')"
 echo "account $ADDR, balance $(python3 -c "print('%.2f' % (int('${BAL:-0}')/1e18))") STRK"
-[ "${BAL:-0}" != "0" ] || { echo "the account has no test STRK; send some to the address above and run again"; exit 1; }
+[ "${BAL:-0}" != "0" ] || { echo "the account has no STRK; send some to the address above and run again"; exit 1; }
 
 echo "1/8 account ..."
 # shellcheck disable=SC2086
@@ -90,19 +103,28 @@ else sncast $FILE --wait account deploy --name "$ACCOUNT" $NET >"$WORK/acc.log" 
 
 echo "2/8 declaring contracts ..."
 # shellcheck disable=SC2086
+declare_bounds() { sncast --json get block $NET 2>/dev/null | python3 -c '
+import sys, json
+b = json.loads(sys.stdin.read().strip().splitlines()[-1])
+up = lambda k: (int(b[k]["price_in_fri"], 16) * 3 + 1) // 2
+print("--l1-gas 0 --l1-gas-price %d --l2-gas %d --l2-gas-price %d --l1-data-gas 2000 --l1-data-gas-price %d" % (
+    up("l1_gas_price"), int(sys.argv[1]), up("l2_gas_price"), up("l1_data_gas_price")))' "$1"; }
+# declare_class NAME L2_GAS_BOUND
+# shellcheck disable=SC2086
 declare_class() {
     HASH="$(sncast utils class-hash --contract-name "$1" 2>/dev/null | field 'Class Hash')"
-    OUT="$($SN declare $NET --contract-name "$1" 2>&1 || true)"
+    FEE="$(declare_bounds "$2")" || { echo "could not read the gas prices of the latest block" >&2; exit 1; }
+    OUT="$($SN declare $NET $FEE --contract-name "$1" 2>&1 || true)"
     if printf '%s' "$OUT" | grep -q "Transaction Hash"; then echo "    $1 declared" >&2
     elif printf '%s' "$OUT" | grep -q -i "already declared"; then echo "    $1 was already declared" >&2
     else printf '%s\n' "$OUT" >&2; echo "declaring $1 failed" >&2; exit 1; fi
     printf '%s' "$HASH"
 }
-ECIP="$(declare_class UniversalECIP)"; BATCH_V="$(declare_class PfBatchK10Verifier)"
-if [ -z "${PF_SKIP_AGGREGATE:-}" ]; then AGG_V="$(declare_class PfAggTopVerifier)"; else AGG_V="0x0"; fi
-if [ -z "${PF_SKIP_ONE_BUYER:-}" ]; then DEBTOR_V="$(declare_class PfDebtorK10Verifier)"; else DEBTOR_V="0x0"; fi
-REGISTRY="$(declare_class PrivaFiscRegistry)"
-[ -n "$ECIP" ] && [ -n "$BATCH_V" ] && [ -n "$AGG_V" ] && [ -n "$DEBTOR_V" ] && [ -n "$REGISTRY" ] || exit 1
+BATCH_V="$(declare_class PfBatchK10Verifier "$VERIFIER_L2_GAS")"
+if [ -z "${PF_SKIP_AGGREGATE:-}" ]; then AGG_V="$(declare_class PfAggTopVerifier "$VERIFIER_L2_GAS")"; else AGG_V="0x0"; fi
+if [ -z "${PF_SKIP_ONE_BUYER:-}" ]; then DEBTOR_V="$(declare_class PfDebtorK10Verifier "$VERIFIER_L2_GAS")"; else DEBTOR_V="0x0"; fi
+REGISTRY="$(declare_class PrivaFiscRegistry "$REGISTRY_L2_GAS")"
+[ -n "$BATCH_V" ] && [ -n "$AGG_V" ] && [ -n "$DEBTOR_V" ] && [ -n "$REGISTRY" ] || exit 1
 
 echo "3/8 registry ..."
 CONTRACT=""; [ -f "$STATE" ] && CONTRACT="$(sed -n "s/^$REGISTRY=//p" "$STATE" | head -1)"

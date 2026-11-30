@@ -35,7 +35,9 @@
 #
 # Needs: nargo and Python with lxml and cryptography for everything; bb for the aggregation tests
 # and the demonstration; scarb, snforge and universal-sierra-compiler for the contract tests;
-# starknet-devnet and sncast for the local network run. Exit status 0 only if everything passed.
+# starknet-devnet and sncast for the local network run. The contract tests take Garaga's Cairo
+# sources from starknet/garaga; the first `full` run fetches them (tools/starknet/garaga.sh, 30 MB
+# from GitHub). Exit status 0 only if everything passed.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -91,6 +93,7 @@ if [ "${1:-}" = "full" ]; then
     fi
     step "aggregation, leaves by length" python3 tools/efi/test_agg.py --family standard
     step "command line, long invoices" python3 tools/test_cli.py --long
+    step "Garaga sources"              sh tools/starknet/garaga.sh
     step "registry contract"           in_dir starknet/pf_registry snforge test
     step "local Starknet network"      sh tools/starknet/devnet_demo.sh
     step "demonstration"               python3 tools/demo.py

@@ -1,0 +1,39 @@
+--- a/src/src/core/circuit.cairo
++++ b/src/src/core/circuit.cairo
+@@ -8,14 +8,14 @@
+ };
+ use corelib_imports::circuit::{
+     AddInputResult, CircuitData, CircuitDescriptor, CircuitOutputs, CircuitPartialOutputs,
+-    IntoCircuitInputValue, IntoU96Guarantee, U96Guarantee, add_circuit_input,
++    IntoCircuitInputValue, U96Guarantee, add_circuit_input,
+     circuit_failure_guarantee_verify, eval_circuit, get_circuit_descriptor, get_circuit_output,
+     into_u96_guarantee, u384, u96,
+ };
+ use garaga::definitions::u288;
+ 
+-// Cairo 2.21's default destructors use a libfunc not yet supported by Starknet runtimes.
+-// Keep the legacy checks for both output ranges and failed inversions.
++// From Sierra 1.10 the legacy guarantee checks are no longer allowed in a class; the guarantees
++// are verified by the core library's destructors.
+ pub type EvalCircuitResult<C> = Result<CircuitOutputs<C>, (CircuitPartialOutputs<C>, ())>;
+ 
+ #[generate_trait]
+@@ -32,7 +32,7 @@
+         match eval_circuit::<C>(descriptor, self, modulus, 0, 1) {
+             Result::Ok(outputs) => Result::Ok(outputs),
+             Result::Err((partial_outputs, guarantee)) => {
+-                circuit_failure_guarantee_verify(guarantee, 0, 1).into_u96_guarantee().destruct();
++                circuit_failure_guarantee_verify(guarantee, 0, 1);
+                 Result::Err((partial_outputs, ()))
+             },
+         }
+@@ -48,8 +48,7 @@
+ > of CircuitOutputsTrait<CircuitOutputs<C>, CircuitElement<Output>> {
+     #[inline]
+     fn get_output(self: CircuitOutputs<C>, output: CircuitElement<Output>) -> u384 {
+-        let (value, guarantee) = get_circuit_output::<C, Output>(self);
+-        guarantee.into_u96_guarantee().destruct();
++        let (value, _) = get_circuit_output::<C, Output>(self);
+         value
+     }
+ }

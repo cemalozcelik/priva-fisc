@@ -4,15 +4,16 @@
 #
 #   . tools/toolchain.env && sh tools/starknet/devnet_demo.sh
 #
-# Steps: start a fresh local network -> declare the ECIP helper, the three verifiers and the
-# registry -> deploy the registry -> for a 10-invoice batch proof, a proof about 3 invoices issued
-# to one buyer (made for the context of the batch) and a 25-invoice aggregate proof: list the
-# authority key, submit the proof, read back what was recorded, submit it again (must be refused).
+# Steps: start a fresh local network -> declare the three verifiers and the registry -> deploy
+# the registry -> for a 10-invoice batch proof, a proof about 3 invoices issued to one buyer
+# (made for the context of the batch) and a 25-invoice aggregate proof: list the authority key,
+# submit the proof, read back what was recorded, submit it again (must be refused).
 # In between, three invoices of the batch are proved once more as invoices issued to their buyer:
 # a valid proof of another kind, which the registry must refuse because it has seen the invoices.
 # The invoices are invented and signed by throw-away keys.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+sh "$ROOT/tools/starknet/garaga.sh" >/dev/null
 PORT="${PF_DEVNET_PORT:-5055}"
 URL="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
@@ -44,10 +45,10 @@ REASON="$(python3 -c 'print(b"invoice already presented".hex())')"
 cd "$ROOT/starknet/pf_registry"
 declare_class() { $SN declare --url "$URL" --contract-name "$1" 2>&1 | sed -n 's/^Class Hash: *//p'; }
 echo "1/7 declaring contracts on the local network ..."
-ECIP="$(declare_class UniversalECIP)"; BATCH_V="$(declare_class PfBatchK10Verifier)"
+BATCH_V="$(declare_class PfBatchK10Verifier)"
 AGG_V="$(declare_class PfAggTopVerifier)"; DEBTOR_V="$(declare_class PfDebtorK10Verifier)"
 REGISTRY="$(declare_class PrivaFiscRegistry)"
-[ -n "$ECIP" ] && [ -n "$BATCH_V" ] && [ -n "$AGG_V" ] && [ -n "$DEBTOR_V" ] && [ -n "$REGISTRY" ] || { echo "declare failed"; exit 1; }
+[ -n "$BATCH_V" ] && [ -n "$AGG_V" ] && [ -n "$DEBTOR_V" ] && [ -n "$REGISTRY" ] || { echo "declare failed"; exit 1; }
 
 echo "2/7 deploying the registry (it is told which circuits aggregate proofs must come from) ..."
 # what aggregates must be built from: the commitment to the leaf circuits, the node and the sorted-list circuit

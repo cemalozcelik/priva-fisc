@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024_07"
 
 [dependencies]
-starknet = "2.21.0"
+starknet = "2.22.0"
 pf_batch_k10_verifier = { path = "../pf_batch_k10_verifier" }
 pf_agg_top_verifier = { path = "../pf_agg_top_verifier" }
 pf_debtor_k10_verifier = { path = "../pf_debtor_k10_verifier" }
@@ -12,16 +12,15 @@ garaga = { git = "https://github.com/keep-starknet-strange/garaga.git", rev = "d
 
 [dev-dependencies]
 snforge_std = "0.64.1"
-assert_macros = "2.21.0"
+assert_macros = "2.22.0"
 
 [cairo]
 sierra-replace-ids = false
 
 [[target.starknet-contract]]
 casm = true
-# Also emit the verifiers and the ECIP helper class so everything can be declared from here.
+# Also emit the verifiers so everything can be declared from here.
 build-external-contracts = [
-    "garaga::universal_ecip::UniversalECIP",
     "pf_batch_k10_verifier::honk_verifier::PfBatchK10Verifier",
     "pf_agg_top_verifier::honk_verifier::PfAggTopVerifier",
     "pf_debtor_k10_verifier::honk_verifier::PfDebtorK10Verifier",
@@ -29,8 +28,12 @@ build-external-contracts = [
 
 [target-defaults.test]
 build-external-contracts = [
-    "garaga::universal_ecip::UniversalECIP",
     "pf_batch_k10_verifier::honk_verifier::PfBatchK10Verifier",
     "pf_agg_top_verifier::honk_verifier::PfAggTopVerifier",
     "pf_debtor_k10_verifier::honk_verifier::PfDebtorK10Verifier",
 ]
+
+# Garaga at that commit with starknet/garaga-sierra-1.10.patch applied, for this package and for
+# the three verifiers it builds: run tools/starknet/garaga.sh once to put it there.
+[patch."https://github.com/keep-starknet-strange/garaga.git"]
+garaga = { path = "../garaga/src" }

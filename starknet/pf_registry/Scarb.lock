@@ -4,12 +4,10 @@ version = 1
 [[package]]
 name = "corelib_imports"
 version = "0.1.4"
-source = "git+https://github.com/keep-starknet-strange/garaga.git?rev=d97b4d3269fe83ac1a4587d23469e78e9ebe20e9#d97b4d3269fe83ac1a4587d23469e78e9ebe20e9"
 
 [[package]]
 name = "garaga"
 version = "1.1.0"
-source = "git+https://github.com/keep-starknet-strange/garaga.git?rev=d97b4d3269fe83ac1a4587d23469e78e9ebe20e9#d97b4d3269fe83ac1a4587d23469e78e9ebe20e9"
 dependencies = [
  "corelib_imports",
 ]

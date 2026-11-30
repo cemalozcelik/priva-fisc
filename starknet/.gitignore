@@ -1,2 +1,4 @@
 target/
 .snfoundry_cache/
+# Garaga sources fetched and patched by tools/starknet/garaga.sh
+garaga/
