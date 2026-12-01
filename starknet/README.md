@@ -97,9 +97,22 @@ repeated. Each class was declared on its own with `sncast declare` and resource 
 hand, because the public nodes we tried could not estimate the fee of a class of Sierra 1.10
 (one answered "Cannot compile Sierra version 1.10.0 with the current compiler (sierra version:
 1.9.3)"). The rest ran from a copy of `tools/starknet/sepolia_demo.sh` with the declaring step
-taken out. The script now declares that way itself; in that form it has run on a local network
-only (1 Dec 2026). On 1 Dec 2026 the full test run passed in a fresh clone at commit `9e7ce16`,
-and a build there gives the four class hashes above.
+taken out. The script now declares that way itself. In that form it ran on Sepolia on 1 Dec 2026
+(22:43 to 22:46 UTC+3), from a fresh clone at `d36b61a` on a second machine, with a new account and
+with `PF_SKIP_AGGREGATE=1 PF_SKIP_ONE_BUYER=1`: it declared `PfBatchK10Verifier` under
+`0x01f3eb29...3587835` (4.64 * 10^9 L2 gas, 140.9 STRK,
+[`0x013b3020...788d81c`](https://sepolia.voyager.online/tx/0x013b30206351a4cc94f1c12b2389776f68c1c07f9540b108b13249147788d81c))
+and `PrivaFiscRegistry` under `0x009ef4fb...b163570` (0.62 * 10^9, 18.9 STRK,
+[`0x029dc4e1...7945e8`](https://sepolia.voyager.online/tx/0x029dc4e194b3d86890c16690749c1eb27a49acb7b9fcfa05886be784bc7945e8)),
+the hashes of the mainnet table above; deployed a registry at
+[`0x05891509a09b7b1afbd56c740e3979a25f9079865fbc2c170dcd8704f87a9a6a`](https://sepolia.voyager.online/contract/0x05891509a09b7b1afbd56c740e3979a25f9079865fbc2c170dcd8704f87a9a6a);
+and recorded a batch of 10 invented invoices
+([`0x06203601...c8d6e7`](https://sepolia.voyager.online/tx/0x062036015157615f5a831b410f66408b77359eb932464d3f89b74ac145c8d6e7),
+863,238,560 L2 gas, 27.0 STRK), whose second submission was refused with `invoice already
+presented`. With the deployment of the account and of the registry and the listing of one key the
+run came to 187.6 STRK at about 30.4 * 10^9 fri. The two declarations are printed on standard
+error, so a run's standard output alone does not show them. On 1 Dec 2026 the full test run
+passed in a fresh clone at commit `9e7ce16`, and a build there gives the four class hashes above.
 
 Each run makes new keys for its invented taxpayer and authority and keeps none of them, so
 nothing more can be signed under the three authority keys this registry lists. Further keys can
