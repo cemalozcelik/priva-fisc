@@ -99,7 +99,9 @@ hand, because the public nodes we tried could not estimate the fee of a class of
 1.9.3)"). The rest ran from a copy of `tools/starknet/sepolia_demo.sh` with the declaring step
 taken out. The script now declares that way itself; in that form it has run on a local network
 only (1 Dec 2026). On 1 Dec 2026 the full test run passed in a fresh clone at commit `9e7ce16`,
-and a build there gives the four class hashes above.
+and a build there gives the four class hashes above. On a second machine (AMD Ryzen 7 8845HS, Ubuntu
+22.04) the full test run passed in a fresh clone at `d36b61a` on 1 Dec 2026, and a build there gave
+the same four hashes.
 
 Each run makes new keys for its invented taxpayer and authority and keeps none of them, so
 nothing more can be signed under the three authority keys this registry lists. Further keys can
