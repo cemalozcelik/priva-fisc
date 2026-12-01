@@ -110,7 +110,7 @@ and recorded a batch of 10 invented invoices
 ([`0x06203601...c8d6e7`](https://sepolia.voyager.online/tx/0x062036015157615f5a831b410f66408b77359eb932464d3f89b74ac145c8d6e7),
 863,238,560 L2 gas, 27.0 STRK), whose second submission was refused with `invoice already
 presented`. With the deployment of the account and of the registry and the listing of one key the
-run came to 187.6 STRK at about 30.4 * 10^9 fri. The two declarations are printed on standard
+run came to 187.6 STRK, at 30.4 to 31.3 * 10^9 fri for an L2 gas. The two declarations are printed on standard
 error, so a run's standard output alone does not show them. On 1 Dec 2026 the full test run
 passed in a fresh clone at commit `9e7ce16`, and a build there gives the four class hashes above.
 
