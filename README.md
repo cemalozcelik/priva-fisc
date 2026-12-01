@@ -199,11 +199,15 @@ You need Noir 1.0.0, Barretenberg 6.0.0, Scarb 2.22.0, Starknet Foundry 0.64.1 w
 universal-sierra-compiler 2.11.0, Garaga built from commit `d97b4d3`, starknet-devnet 0.12.0, Rust,
 and Python 3.12 with `lxml` and `cryptography`. `tools/install_toolchain.sh` installs all of them
 without sudo, on Linux x86_64 or macOS arm64 (only the Linux path has been run, 1 Dec 2026), from
-each tool's release for that host, and checks the SHA-256 of every file it downloads; it needs
-`curl`, `tar`, `git` and a C compiler and linker (for Garaga's Rust extension), takes about
-2.4 GB, and does nothing for a tool already in place when run again. `tools/toolchain.env` puts
-the tools on the path and expects this layout (set `PF_TOOLCHAIN` to use another directory than
-`~/.pf-toolchain`, for both):
+each tool's release for that host, and checks the SHA-256 of every file it downloads itself;
+Garaga, and the one git dependency of its Rust extension, are fetched by git and checked by commit
+id. Python is the standalone build of `astral-sh/python-build-standalone` on both hosts, not a
+python.org release. The script needs `curl`, `tar`, `git` and a C compiler and linker (for
+Garaga's Rust extension), and on Linux glibc 2.34 or later; it takes about 2.4 GB and does nothing
+for a tool already in place when run again. `tools/toolchain.env` puts nargo, bb, scarb, snforge,
+sncast, universal-sierra-compiler, Rust and that Python on the path (Garaga is reached through
+`$PF_GARAGA` and starknet-devnet by its path) and expects this layout (set `PF_TOOLCHAIN` to use
+another directory than `~/.pf-toolchain`, for both):
 
 ```sh
 sh tools/install_toolchain.sh
@@ -219,7 +223,7 @@ sh tools/install_toolchain.sh
 | `devnet/starknet-devnet` | 0.12.0, from the `0xSpaceShard/starknet-devnet` release | local network run |
 | `garaga/`, `garaga-venv/bin/garaga` | Garaga at commit `d97b4d3269fe`, installed from source into its own Python environment | regenerating the verifiers |
 | `rustup/`, `cargo/` | Rust | building Garaga and snforge's Scarb plugin |
-| `python/` | Python 3.12 with `lxml` and `cryptography` (the standalone build of `astral-sh/python-build-standalone`; there is no official build for Linux), put first on the path by `toolchain.env` | everything |
+| `python/` | Python 3.12 with `lxml` and `cryptography` (the standalone build of `astral-sh/python-build-standalone`) | everything |
 
 The versions belong together: Garaga at that commit generates verifiers for proofs of
 Barretenberg 6.0.0, and Noir 1.0.0 is what that Barretenberg reads. Scarb 2.22.0 is there because

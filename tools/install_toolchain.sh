@@ -5,26 +5,41 @@
 #   sh tools/install_toolchain.sh
 #   . tools/toolchain.env
 #
-# Every file downloaded is checked against the SHA-256 written below before it is used; the sums
-# of the release archives are the ones GitHub and static.rust-lang.org publish for them. Garaga is
-# fetched with git at its commit and checked by that commit id; the Python packages it needs are
-# installed with pip --require-hashes from the hashes in Garaga's own uv.lock at that commit, and
-# those of tools/pf.py from tools/toolchain-requirements.txt.
+# Every file this script downloads is checked against the SHA-256 written below before it is
+# used; the sums of the release archives are the ones GitHub and static.rust-lang.org publish for
+# them. Two things come by git and are checked by commit id instead: Garaga, and the one git
+# dependency of its Rust extension (lambdaworks-math, pinned in Garaga's Cargo files). Python
+# packages are installed with pip --require-hashes: those of tools/pf.py from
+# tools/toolchain-requirements.txt, Garaga's from the hashes in its own uv.lock at that commit, and
+# the build backends of its one dependency published only as source from
+# tools/garaga-build-requirements.txt. Python 3.12 is the standalone build of
+# astral-sh/python-build-standalone on both hosts, not a python.org release.
 #
 # Running it again does nothing for a tool that is in place: each directory keeps the sum of what
 # it was installed from in a file named .installed. Archives are kept in downloads/.
 #
 # Needs: curl, tar, git, and a C compiler and linker for Garaga's Rust extension (on macOS the
-# command line tools). Disk: about 4 GB under the toolchain directory.
+# command line tools); on Linux, glibc 2.34 or later (bb and starknet-devnet are built against it).
+# Disk: about 2.4 GB under the toolchain directory.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PF="${PF_TOOLCHAIN:-$HOME/.pf-toolchain}"
+mkdir -p "$PF"
+PF="$(cd "$PF" && pwd)"
+# Nothing from the user's own site-packages may stand in for a package installed here.
+export PYTHONNOUSERSITE=1
 GARAGA_REV=d97b4d3269fe83ac1a4587d23469e78e9ebe20e9
 RUST_VERSION=1.100.1
 GH=https://github.com
 
 case "$(uname -s)-$(uname -m)" in
 Linux-x86_64)
+    glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null | sed 's/^glibc //')"
+    case "$glibc" in
+    2.[0-9]|2.[0-2][0-9]|2.3[0-3]|"")
+        echo "install_toolchain.sh: bb and starknet-devnet need glibc 2.34 or later, this host has ${glibc:-none}" >&2
+        exit 1 ;;
+    esac
     TRIPLE=x86_64-unknown-linux-gnu
     NOIR_SUM=a62f5b44a6db8ca8f0c20f841aa788ea56776e5aaf2ebd672c02dcf397901264
     BB_FILE=barretenberg-amd64-linux.tar.gz
@@ -75,17 +90,21 @@ fetch() {
     FETCHED="$f"
 }
 
-# done_already DIR SUM: true if DIR was installed from the archive with SUM
-done_already() { [ -f "$1/.installed" ] && [ "$(cat "$1/.installed")" = "$2" ]; }
+# done_already DIR SUM [FILE]: true if DIR was installed from the archive with SUM and FILE in it
+# (if named) is still there
+done_already() {
+    [ -f "$1/.installed" ] && [ "$(cat "$1/.installed")" = "$2" ] && { [ -z "${3:-}" ] || [ -x "$1/$3" ]; }
+}
 
-# unpack NAME URL SUM STRIP: unpack the checked archive into $PF/NAME, dropping STRIP leading
-# path components (an archive with ./ at the top counts that as one)
+# unpack NAME URL SUM STRIP EXE: unpack the checked archive into $PF/NAME, dropping STRIP leading
+# path components, and check that the executable EXE is there
 unpack() {
-    name="$1"; url="$2"; sum="$3"; strip="$4"
-    if done_already "$PF/$name" "$sum"; then echo "$name: in place"; return; fi
+    name="$1"; url="$2"; sum="$3"; strip="$4"; exe="$5"
+    if done_already "$PF/$name" "$sum" "$exe"; then echo "$name: in place"; return; fi
     fetch "$url" "$sum"
     rm -rf "$PF/$name.new"; mkdir -p "$PF/$name.new"
     tar -xzf "$FETCHED" -C "$PF/$name.new" --strip-components "$strip"
+    [ -x "$PF/$name.new/$exe" ] || { echo "install_toolchain.sh: no $exe in $FETCHED" >&2; exit 1; }
     printf '%s\n' "$sum" >"$PF/$name.new/.installed"
     rm -rf "$PF/$name"; mv "$PF/$name.new" "$PF/$name"
     echo "$name: installed"
@@ -94,21 +113,23 @@ unpack() {
 mkdir -p "$PF/downloads"
 
 # Noir: the archive holds nargo and its companions at the top; nargo is expected in nargo/bin.
-if done_already "$PF/nargo" "$NOIR_SUM"; then echo "nargo: in place"; else
+if done_already "$PF/nargo" "$NOIR_SUM" bin/nargo; then echo "nargo: in place"; else
     fetch "$GH/noir-lang/noir/releases/download/v1.0.0/noir-$TRIPLE.tar.gz" "$NOIR_SUM"
     rm -rf "$PF/nargo.new"; mkdir -p "$PF/nargo.new/bin"
     tar -xzf "$FETCHED" -C "$PF/nargo.new/bin"
+    [ -x "$PF/nargo.new/bin/nargo" ] || { echo "install_toolchain.sh: no nargo in $FETCHED" >&2; exit 1; }
     printf '%s\n' "$NOIR_SUM" >"$PF/nargo.new/.installed"
     rm -rf "$PF/nargo"; mv "$PF/nargo.new" "$PF/nargo"
     echo "nargo: installed"
 fi
-unpack bb "$GH/AztecProtocol/aztec-packages/releases/download/v6.0.0/$BB_FILE" "$BB_SUM" 0
-unpack scarb "$GH/software-mansion/scarb/releases/download/v2.22.0/scarb-v2.22.0-$TRIPLE.tar.gz" "$SCARB_SUM" 1
-unpack snfoundry "$GH/foundry-rs/starknet-foundry/releases/download/v0.64.1/starknet-foundry-v0.64.1-$TRIPLE.tar.gz" "$SNF_SUM" 1
-unpack usc "$GH/software-mansion/universal-sierra-compiler/releases/download/v2.11.0/universal-sierra-compiler-v2.11.0-$TRIPLE.tar.gz" "$USC_SUM" 1
-unpack devnet "$GH/0xSpaceShard/starknet-devnet/releases/download/v0.12.0/starknet-devnet-$TRIPLE.tar.gz" "$DEVNET_SUM" 0
-# Python 3.12: no official build for Linux exists, so the standalone build uv and others use.
-unpack python "$GH/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-$TRIPLE-install_only.tar.gz" "$PY_SUM" 1
+unpack bb "$GH/AztecProtocol/aztec-packages/releases/download/v6.0.0/$BB_FILE" "$BB_SUM" 0 bb
+unpack scarb "$GH/software-mansion/scarb/releases/download/v2.22.0/scarb-v2.22.0-$TRIPLE.tar.gz" "$SCARB_SUM" 1 bin/scarb
+unpack snfoundry "$GH/foundry-rs/starknet-foundry/releases/download/v0.64.1/starknet-foundry-v0.64.1-$TRIPLE.tar.gz" "$SNF_SUM" 1 bin/sncast
+unpack usc "$GH/software-mansion/universal-sierra-compiler/releases/download/v2.11.0/universal-sierra-compiler-v2.11.0-$TRIPLE.tar.gz" "$USC_SUM" 1 bin/universal-sierra-compiler
+unpack devnet "$GH/0xSpaceShard/starknet-devnet/releases/download/v0.12.0/starknet-devnet-$TRIPLE.tar.gz" "$DEVNET_SUM" 0 starknet-devnet
+# Python 3.12: python.org publishes no build for Linux and an installer package for macOS, so the
+# standalone build that uv and others use, on both hosts.
+unpack python "$GH/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-$TRIPLE-install_only.tar.gz" "$PY_SUM" 1 bin/python3
 
 REQ="$ROOT/tools/toolchain-requirements.txt"
 REQ_SUM="$(sha256 "$REQ")"
@@ -120,7 +141,7 @@ fi
 
 # Rust, through rustup, both kept under the toolchain directory.
 export RUSTUP_HOME="$PF/rustup" CARGO_HOME="$PF/cargo"
-if done_already "$PF/cargo" "$RUSTUP_SUM $RUST_VERSION"; then echo "rust: in place"; else
+if done_already "$PF/cargo" "$RUSTUP_SUM $RUST_VERSION" bin/rustc; then echo "rust: in place"; else
     fetch "https://static.rust-lang.org/rustup/archive/1.29.3/$TRIPLE/rustup-init" "$RUSTUP_SUM"
     chmod +x "$FETCHED"
     "$FETCHED" -y -q --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION"
@@ -130,13 +151,11 @@ fi
 export PATH="$PF/cargo/bin:$PATH"
 
 # Garaga from source at the pinned commit, into its own Python environment.
-if done_already "$PF/garaga-venv" "$GARAGA_REV"; then echo "garaga: in place"; else
-    if [ ! -d "$PF/garaga/.git" ]; then
-        rm -rf "$PF/garaga"
-        git init -q "$PF/garaga"
-        git -C "$PF/garaga" remote add origin "$GH/keep-starknet-strange/garaga.git"
-    fi
-    git -C "$PF/garaga" fetch -q --depth 1 origin "$GARAGA_REV"
+BUILD_REQ="$ROOT/tools/garaga-build-requirements.txt"
+GARAGA_STAMP="$GARAGA_REV $(sha256 "$BUILD_REQ")"
+if done_already "$PF/garaga-venv" "$GARAGA_STAMP" bin/garaga; then echo "garaga: in place"; else
+    [ -d "$PF/garaga/.git" ] || { rm -rf "$PF/garaga"; git init -q "$PF/garaga"; }
+    git -C "$PF/garaga" fetch -q --depth 1 "$GH/keep-starknet-strange/garaga.git" "$GARAGA_REV"
     git -C "$PF/garaga" checkout -q --force FETCH_HEAD
     if [ "$(git -C "$PF/garaga" rev-parse HEAD)" != "$GARAGA_REV" ]; then
         echo "install_toolchain.sh: Garaga is not at $GARAGA_REV" >&2; exit 1
@@ -163,23 +182,27 @@ for name in sorted(markers):
     m = f" ; {markers[name]}" if markers[name] else ""
     print(f'{name}=={p["version"]}{m} ' + " ".join("--hash=" + h for h in hashes))
 EOF
-    "$PF/garaga-venv/bin/pip" install -q --disable-pip-version-check --require-hashes -r "$PF/garaga-venv/requirements.txt"
+    # starknet-py is published as source only; its build backends are installed first, with hashes,
+    # and it is built without an isolated environment, which pip would fill without checking.
+    "$PF/garaga-venv/bin/pip" install -q --disable-pip-version-check --require-hashes --no-deps -r "$BUILD_REQ"
+    "$PF/garaga-venv/bin/pip" install -q --disable-pip-version-check --require-hashes --no-build-isolation \
+        -r "$PF/garaga-venv/requirements.txt"
     # The build backend runs `maturin` by name, so the environment goes first on the path.
     PATH="$PF/garaga-venv/bin:$PATH" "$PF/garaga-venv/bin/pip" install -q --disable-pip-version-check \
         --no-deps --no-build-isolation "$PF/garaga"
-    printf '%s\n' "$GARAGA_REV" >"$PF/garaga-venv/.installed"
+    printf '%s\n' "$GARAGA_STAMP" >"$PF/garaga-venv/.installed"
     echo "garaga: installed"
 fi
 
 echo
 echo "Installed under $PF:"
-"$PF/nargo/bin/nargo" --version | head -1
-echo "bb $("$PF/bb/bb" --version)"
-"$PF/scarb/bin/scarb" --version | head -1
+"$PF/nargo/bin/nargo" --version
+"$PF/bb/bb" --version
+"$PF/scarb/bin/scarb" --version
 "$PF/snfoundry/bin/snforge" --version
 "$PF/snfoundry/bin/sncast" --version
 "$PF/usc/bin/universal-sierra-compiler" --version
 "$PF/devnet/starknet-devnet" --version
 "$PF/python/bin/python3" -c 'import sys, lxml, cryptography; print("python", sys.version.split()[0], "lxml", lxml.__version__, "cryptography", cryptography.__version__)'
 "$PF/cargo/bin/rustc" --version
-"$PF/garaga-venv/bin/pip" show garaga | sed -n 's/^Version: /garaga /p'
+"$PF/garaga-venv/bin/garaga" --version
