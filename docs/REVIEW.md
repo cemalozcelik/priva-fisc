@@ -71,3 +71,34 @@ Found:
   schema's type would refuse it, and an authority would not sign it. Not changed.
 - `keyhash.py`, `opening.py` and `agg.py` name their temporary input files with
   `tempfile._get_candidate_names`, a private function of Python's library. Not changed.
+
+## 2 Dec 2026: noir/pf_xmldsig
+
+Read: all of `noir/pf_xmldsig/src/lib.nr` (719 lines). Run: `nargo test` (39 tests, passed).
+
+Found:
+
+- Untested: a modulus whose top limb is zero, one over 2,048 bits, a limb over 120 bits; an amount
+  that is a lone minus, minus a plain zero, begins with a dot or has three decimals; an integer that
+  fills its window. Changed: eight unit tests (commit 89bb5a8; `nargo test`, 47 tests, passed).
+  Tests only: no circuit changes, no keys change.
+- `assert_modulus_limbs` requires the top limb to be non-zero, so a modulus of 2,041 to 2,048 bits
+  passes, where the comment says "a genuine 2048-bit modulus". The key is pinned by its hash, and
+  the tools refuse a certificate whose key is not 2,048 bits. Not changed (it is a circuit).
+- `date_on_clock` gives the date 1 January for a time on 31 December that a clock far enough
+  ahead puts on 2 January; with the clock of both formats (60 minutes) this cannot happen.
+  Not changed.
+
+## 2 Dec 2026: noir/pf_efi (begun)
+
+Read so far: `request.nr`, `response.nr`, `format.nr`, `batch.nr`, `debtor.nr`. Left: `buyer.nr`,
+`agg.nr`, `spot.nr`, `einvoice.nr`, then the tests of this package.
+
+Found so far:
+
+- README, "What a proof says": "every receipt is signed by the authority key, names the request it
+  answers, and was dated by the authority in the stated year". `batch::receipt_in_year` also
+  accepts a receipt dated 1 to 3 January of the next year (an invoice of New Year's Eve registered
+  after midnight), in the batch, the aggregate leaves and the statement about one buyer, and its
+  unit test says so. The sentence cannot be pointed to in the code as written; an issue is to be
+  opened.
