@@ -198,8 +198,9 @@ have to be confirmed on a real message. Nothing of it is in the Starknet registr
 You need Noir 1.0.0, Barretenberg 6.0.0, Scarb 2.22.0, Starknet Foundry 0.64.1 with
 universal-sierra-compiler 2.11.0, Garaga built from commit `d97b4d3`, starknet-devnet 0.12.0, Rust,
 and Python 3.12 with `lxml` and `cryptography`. `tools/install_toolchain.sh` installs all of them
-without sudo, on Linux x86_64 or macOS arm64 (only the Linux path has been run, 1 Dec 2026), from
-each tool's release for that host, and checks the SHA-256 of every file it downloads itself;
+without sudo, on Linux x86_64 or macOS arm64 (both paths have been run, 1 Dec 2026: Linux on a
+Ryzen 7 8845HS, macOS on an M3 with 16 GB, in 7 minutes), from each tool's release for that host,
+and checks the SHA-256 of every file it downloads itself;
 Garaga, and the one git dependency of its Rust extension, are fetched by git and checked by commit
 id. Python is the standalone build of `astral-sh/python-build-standalone` on both hosts, not a
 python.org release. The script needs `curl`, `tar`, `git` and a C compiler and linker (for
@@ -234,7 +235,7 @@ patch of two lines to build for it, which `tools/starknet/garaga.sh` fetches and
 ```sh
 . tools/toolchain.env
 
-python3 tools/demo.py    # the whole story: an honest taxpayer, then an inflated invoice (five minutes once compiled; the first run compiles the circuits and took 34 minutes on a Ryzen 7 8845HS, 1 Dec 2026)
+python3 tools/demo.py    # the whole story: an honest taxpayer, then an inflated invoice (five minutes once compiled; the first run compiles the circuits and took 34 minutes on a Ryzen 7 8845HS and 25 on an M3, 1 Dec 2026)
 
 python3 tools/pf.py prove --synthetic 10 --context 0x2a --out /tmp/proof    # 10 invented invoices
 python3 tools/pf.py verify /tmp/proof --context 0x2a    # valid; warns that the invented authority key is not listed
