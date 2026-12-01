@@ -20,12 +20,16 @@ N = "0x5eed"                                       # one nullifier, of one genui
 
 def presented(steps):
     """Replays (key, production) presentations of N in CONTEXT through a file; returns, for each,
-    whether it was refused as presented before."""
-    out = []
+    whether it was refused as presented before. A key counts as a production key from the first
+    step that presents it as one, as when the list of authority keys gains it."""
+    out, listed = [], set()
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "ledger.json")
         for key, production in steps:
+            if production:
+                listed.add(key)
             book = ledger.load(path)
+            ledger.promote(book, listed)
             refused = N in ledger.seen(book, CONTEXT, key, production)
             out.append(refused)
             if not refused:
@@ -52,6 +56,14 @@ def main():
     case("production first, then a test key: apart", presented([(PRODUCTION, True), (TEST, False)]), [False, False])
     # A key accepted while not a production key, then listed as one: its own list still counts.
     case("key listed as production later: refused", presented([("0xd4", False), ("0xd4", True)]), [False, True])
+    # The same when the next proof after the listing comes under another production key: the key
+    # listed later is folded into the shared list at that verification.
+    book = ledger.record(ledger.empty(), CONTEXT, "0xd4", False, [N])
+    case("listed later, then another production key: refused", (ledger.promote(book, {"0xd4", PRODUCTION}),
+         book["by_key"], N in ledger.seen(book, CONTEXT, PRODUCTION, True)), (["0xd4"], {}, True))
+    book = ledger.record(ledger.empty(), CONTEXT, FORGER, False, [N])
+    case("a key not listed is not folded in", (ledger.promote(book, {PRODUCTION}),
+         N in ledger.seen(book, CONTEXT, PRODUCTION, True)), ([], False))
 
     book = ledger.record(ledger.empty(), CONTEXT, PRODUCTION, True, [N])
     case("another context: apart", N in ledger.seen(book, OTHER_CONTEXT, PRODUCTION, True), False)

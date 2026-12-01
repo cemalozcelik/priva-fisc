@@ -593,6 +593,9 @@ def verify(a):
             print("  day of the answer      : this kind of proof is not made from an answer of the authority")
     print(f"  published              : {published}")
     key_hash = hex(int(st["issuer_key_hash"], 16))
+    if book:
+        # Keys listed as production keys since they were last seen join the shared lists here.
+        ledger.promote(book, {hex(h) for h, e in keys.items() if e.get("environment") == "production"})
     seen = ledger.seen(book, st["context"], key_hash, production) if book else set()
     repeated = [n for n in nullifiers if n in seen]
     if not a.ledger:

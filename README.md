@@ -291,8 +291,9 @@ a verifier should always pass the context it issued. With `--ledger` it refuses 
 nullifiers it has accepted before. Proofs under production authority keys share one list for a
 context; a proof under any other key, listed for a test environment or not listed at all, is
 compared with and recorded in a list of that key's own, so that a receipt someone signed under a
-key of their own cannot make a genuine invoice look presented before. A ledger file written before
-this rule is read as it is, as shared lists (`tools/ledger.py`). Whether a proof is valid is decided by the verifier program's
+key of their own cannot make a genuine invoice look presented before. When a key is listed as a
+production key later, its own list joins the shared one at the next verification. A ledger file
+written before this rule is read as it is, as shared lists (`tools/ledger.py`). Whether a proof is valid is decided by the verifier program's
 exit status, never by text. It exits with 0 only for a valid proof under a production authority
 key.
 

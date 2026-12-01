@@ -13,9 +13,12 @@ refused later as presented before (issue #4). The ledger therefore keeps two kin
            proofs are compared with and recorded in their key's own list only, so they cannot
            touch the shared one, and a repeat under the same key is still refused.
 
-A key that becomes a production key later keeps what was recorded under it: a proof under a
-production key is compared with the shared list and with its key's own list, so an invoice
-accepted while the key was not yet listed is not accepted a second time once it is.
+A key that becomes a production key later keeps what was recorded under it. The ledger learns
+that a key was listed only at a later verification, so that is where it is folded in: before
+anything is compared, the own lists of every key that the list of authority keys now names as a
+production key are added to the shared lists and dropped (`promote`). An invoice accepted while
+its key was not yet listed is then not accepted a second time, under that key or another
+production key.
 
 The file, version 2:
 
@@ -88,10 +91,21 @@ def load(path):
     return loads(text)
 
 
+def promote(ledger, production_keys):
+    """Folds the own lists of keys that are production keys now into the shared lists. Returns
+    the key hashes folded in."""
+    folded = sorted(k for k in ledger["by_key"] if k in production_keys)
+    for key in folded:
+        for context, values in ledger["by_key"].pop(key).items():
+            ledger["shared"][context] = sorted(set(ledger["shared"].get(context, [])) | set(values))
+    return folded
+
+
 def seen(ledger, context, key_hash, production):
-    """The nullifiers a proof in this context under this authority key is compared with."""
-    own = set(ledger["by_key"].get(key_hash, {}).get(context, []))
-    return own | set(ledger["shared"].get(context, [])) if production else own
+    """The nullifiers a proof in this context under this authority key is compared with. Call
+    `promote` first."""
+    lists = ledger["shared"] if production else ledger["by_key"].get(key_hash, {})
+    return set(lists.get(context, []))
 
 
 def record(ledger, context, key_hash, production, nullifiers):
