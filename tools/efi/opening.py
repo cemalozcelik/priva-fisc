@@ -111,7 +111,13 @@ def opening_of(doc, fic, salt):
             raise ValueError(f"attribute {name.decode()} not found")
         return m.group(1).decode()
 
-    seller = re.search(rb'<Seller [^>]*\bIDNum="([^"]*)"', doc)
+    # The seller's start tag, found as the start tag of <Invoice> is: a value may hold a raw '>'
+    # (canonical XML escapes it in text, not in attribute values), and Address sorts before IDNum.
+    seller, at = None, bytes(doc).find(b"<Seller ")
+    if at >= 0:
+        rest = bytes(doc)[at:]
+        end = re.sub(rb'"[^"]*"', lambda m: b'"' + b"x" * (len(m.group(0)) - 2) + b'"', rest).find(b">")
+        seller = re.search(rb' IDNum="([^"]*)"', rest[:end]) if end >= 0 else None
     return {
         "iic": attr(b"IIC"),
         "fic": bytes(fic).decode(),

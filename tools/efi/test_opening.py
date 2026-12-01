@@ -91,6 +91,19 @@ def main():
                "CN=Firma VATME-87654321,2.5.4.97=VATME-12345678,C=ME", ["seller"])
         seller("no organizationIdentifier", dict(record, seller_tin="12345678"), "CN=VATME-12345678,C=ME", ["seller"])
 
+        # The seller's number, which the verifier needs to look the invoice up, when a value before
+        # it in the <Seller> start tag holds a '>'.
+        import random
+        import leaf_request_inputs
+        from efi_common import canonical_without_signature, new_key
+        fields = leaf_request_inputs.core_fields(random.Random(7))
+        request = leaf_request_inputs.build_request(new_key(), fields, tricky=False)
+        request.find(".//" + leaf_request_inputs.EFI + "Seller").set("Address", "Ulica 5 > dvoriste")
+        found = tool.opening_of(canonical_without_signature(request), b"0" * 36, "0x1")["seller_id"]
+        ok = found == fields["tin"]
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {'seller after a value with >':28s} {'read' if ok else 'not read'}")
+
         r = sh(sys.executable, os.path.join(HERE, "opening.py"), "check", "--opening", opening, "--commitment", commitment, "--first", check=False)
         ok = r.returncode != 0 and "MATCH" not in r.stdout
         failed += not ok
