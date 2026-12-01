@@ -98,7 +98,8 @@ hand, because the public nodes we tried could not estimate the fee of a class of
 (one answered "Cannot compile Sierra version 1.10.0 with the current compiler (sierra version:
 1.9.3)"). The rest ran from a copy of `tools/starknet/sepolia_demo.sh` with the declaring step
 taken out. The script now declares that way itself; in that form it has run on a local network
-only.
+only (1 Dec 2026). On 1 Dec 2026 the full test run passed in a fresh clone at commit `9e7ce16`,
+and a build there gives the four class hashes above.
 
 Each run makes new keys for its invented taxpayer and authority and keeps none of them, so
 nothing more can be signed under the three authority keys this registry lists. Further keys can
