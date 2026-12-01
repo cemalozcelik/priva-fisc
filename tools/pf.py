@@ -648,7 +648,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--threshold", help="minimum sum of totals, in EUR (e.g. 1500.00)")
     p.add_argument("--year", type=int)
-    p.add_argument("--context", help="hex value the verifier issued for this presentation; random if omitted")
+    p.add_argument("--context", help="hex value the verifier issued for this presentation; required with signed files, random if omitted with --synthetic")
     p.add_argument("--synthetic", type=int, metavar="N")
     p.add_argument("--format", default="me", choices=[f.name for f in formats.ALL],
                    help="with --synthetic: the country format of the invented invoices (default me)")
