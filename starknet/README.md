@@ -113,6 +113,8 @@ presented`. With the deployment of the account and of the registry and the listi
 run came to 187.6 STRK, at 30.4 to 31.3 * 10^9 fri for an L2 gas. The two declarations are printed on standard
 error, so a run's standard output alone does not show them. On 1 Dec 2026 the full test run
 passed in a fresh clone at commit `9e7ce16`, and a build there gives the four class hashes above.
+On a second machine (AMD Ryzen 7 8845HS, Ubuntu 22.04) the full test run passed in a fresh clone at
+`d36b61a` on 1 Dec 2026, and a build there gave the same four hashes.
 
 Each run makes new keys for its invented taxpayer and authority and keeps none of them, so
 nothing more can be signed under the three authority keys this registry lists. Further keys can

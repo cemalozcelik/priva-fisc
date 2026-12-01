@@ -348,6 +348,10 @@ not grow with the number of invoices. The statement about one buyer has 381,165 
 invoice and 3,717,548 for ten. The limit of the setup used is 4,194,304 gates, and the large
 circuits were sized to it: the leaf of three long requests sits 4% under it.
 
+A second machine, AMD Ryzen 7 8845HS with 30 GB under Ubuntu 22.04, ran `sh tools/test.sh full`
+from a fresh clone at `d36b61a` on 1 Dec 2026, compiling included: all passed in 2 h 9 min, and
+one process of the run reached 28 GB of resident memory.
+
 On Starknet each kind of proof is accepted in one transaction: about 865M L2 gas for the batch of
 10, 860M for 3 invoices to one buyer and 821M for an aggregate of 25, under the documented limit
 of 1.11 * 10^9 per transaction. The figures are from the public test network (Sepolia, run of
