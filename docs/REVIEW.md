@@ -37,3 +37,37 @@ Found:
   circuit about one buyer with five slots would collide with the e-invoice statement. Not changed.
 - The help of `prove --context` says "random if omitted"; with real files it is required (the code
   refuses without it). Changed: the help says so (commit e853f5b).
+
+## 2 Dec 2026: tools/efi/
+
+Read: all of the modules in `tools/efi/` (`efi_common.py`, `formats.py`, `buyer.py`, `keyhash.py`,
+`poseidon2.py`, `leaf_request_inputs.py`, `leaf_response_inputs.py`, `batch_inputs.py`,
+`debtor_inputs.py`, `synth_files.py`, `einvoice.py`, `opening.py`, `agg.py`; 3,077 lines), and the
+parts of `noir/pf_efi/src/request.nr` and `einvoice.nr` they mirror. Run: `tools/efi/test_opening.py`
+(25 cases, passed, 47 s). The tests of this part that compile the large circuits were not run again
+here; they passed in the full runs of 1 Dec.
+
+Found:
+
+- `opening.py compare --taxpayer-cert` took the seller's tax number from the first `VATME-<number>`
+  anywhere in the certificate's subject, so the same text in the common name was read when that
+  name came first in the subject. Changed: only the organizationIdentifier attribute (2.5.4.97) is
+  read, and a subject with none or more than one is a difference (commit 64abbc4, with two cases in
+  `tools/efi/test_opening.py`).
+- `pf.py verify` and `opening.py check` find the circuit of a proof about one buyer by trying the
+  key of every circuit with its number of slots, deriving each key, and so compiling each circuit,
+  when it is not compiled yet. A proof with 9 public values that fails under `debtor_k1` and
+  `debtor_al_k1` (any invalid one does) makes the verifier compile `debtor_k1_m32768`; one with 11
+  values compiles `debtor_k2_m16384`, which took 26 to 28 GB here (#3). The guard in `agg.compiled`
+  watches free disk, not memory, and only for `debtor_k1_m32768`. Seen by reading and by a run with
+  the key check stubbed out, which listed the circuits tried; not changed here, see #3.
+- `keyhash.py --from-xml` and `opening.py compare --taxpayer-cert FILE.xml` take the first
+  `X509Certificate` anywhere in the file, not the one in the signature of the request. In the
+  messages seen so far there is only one. Not changed.
+- `opening.py compare --taxpayer-cert` reads the Montenegrin form `VATME-<number>` only; for an
+  Albanian taxpayer the seller always comes out different. Not changed; the Albanian format has no
+  spot-check data yet.
+- `formats.read_time` and the circuits accept a day up to 31 in every month (31 February). The
+  schema's type would refuse it, and an authority would not sign it. Not changed.
+- `keyhash.py`, `opening.py` and `agg.py` name their temporary input files with
+  `tempfile._get_candidate_names`, a private function of Python's library. Not changed.
