@@ -87,6 +87,9 @@ def main():
         seller("seller is the certificate's", dict(record, seller_tin="12345678"), subject, [])
         seller("seller is someone else", dict(record, seller_tin="87654321"), subject, ["seller"])
         seller("record names no seller", record, subject, ["seller"])
+        seller("number only in the name", dict(record, seller_tin="87654321"),
+               "CN=Firma VATME-87654321,2.5.4.97=VATME-12345678,C=ME", ["seller"])
+        seller("no organizationIdentifier", dict(record, seller_tin="12345678"), "CN=VATME-12345678,C=ME", ["seller"])
 
         r = sh(sys.executable, os.path.join(HERE, "opening.py"), "check", "--opening", opening, "--commitment", commitment, "--first", check=False)
         ok = r.returncode != 0 and "MATCH" not in r.stdout
