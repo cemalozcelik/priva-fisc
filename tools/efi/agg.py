@@ -65,6 +65,10 @@ class StepFailed(Exception):
     """A circuit refused its inputs, or the prover could not make a valid proof."""
 
 
+class NoRoom(StepFailed):
+    """A compile was not started: this host lacks the room it was seen to need."""
+
+
 def pkg(name):
     return os.path.join(ROOT, "noir", name)
 
@@ -87,10 +91,31 @@ _compiled = {}
 # that circuit, while it is not compiled yet, is not started without the room it was seen to need.
 DISK_FLOOR_GB = 12
 ROOM_TO_COMPILE_GB = {"debtor_k1_m32768": 30}
+# Memory, where the host says how much is available (Linux). Compiling the circuit about one
+# buyer for requests of 16,384 bytes grew by about 1.5 GB a second to a peak of 28,123,104 kB
+# resident (26.8 GiB) on a Linux x86_64 machine with 30 GiB (1 Dec 2026, issue #3), which brought
+# that machine close to locking up. Sizes here are in GiB, as free_disk_gb counts them. That compile is not started with less memory available than it took, and
+# every compile is stopped when available memory falls under MEMORY_FLOOR_GB. On a host that does
+# not report it (macOS) neither check is made.
+MEMORY_FLOOR_GB = 2
+MEMORY_TO_COMPILE_GB = {"debtor_k2_m16384": 27}
 
 
 def free_disk_gb():
     return shutil.disk_usage(ROOT).free / 2 ** 30
+
+
+def free_memory_gb():
+    """Memory available to a new process (MemAvailable in /proc/meminfo), or None where the host
+    does not report it."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 2 ** 20
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
 
 
 def compiled(name):
@@ -99,8 +124,12 @@ def compiled(name):
         target = os.path.join(pkg(name), "target", f"{name}.json")
         room = ROOM_TO_COMPILE_GB.get(name)
         if room and not os.path.exists(target) and free_disk_gb() < room:
-            raise StepFailed(f"compiling {name}: not started, {free_disk_gb():.0f} GB of disk are free and this circuit "
-                             f"asks for {room} (the compiler's memory goes to swap)")
+            raise NoRoom(f"compiling {name}: not started, {free_disk_gb():.0f} GB of disk are free and this circuit "
+                         f"asks for {room} (the compiler's memory goes to swap)")
+        memory, available = MEMORY_TO_COMPILE_GB.get(name), free_memory_gb()
+        if memory and not os.path.exists(target) and available is not None and available < memory:
+            raise NoRoom(f"compiling {name}: not started, {available:.0f} GB of memory are available and this "
+                         f"circuit was seen to take {memory}")
         # Only this process's own compiler is stopped, never another one by name.
         p = subprocess.Popen(["nargo", "compile"], cwd=pkg(name), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         while True:
@@ -113,6 +142,11 @@ def compiled(name):
                     p.communicate()
                     raise StepFailed(f"compiling {name}: stopped, free disk fell under {DISK_FLOOR_GB} GB "
                                      "(the compiler's memory was going to swap)")
+                available = free_memory_gb()
+                if available is not None and available < MEMORY_FLOOR_GB:
+                    p.kill()
+                    p.communicate()
+                    raise StepFailed(f"compiling {name}: stopped, available memory fell under {MEMORY_FLOOR_GB} GB")
         if p.returncode != 0:
             lines = (err.strip() or out.strip()).splitlines()
             raise StepFailed(f"compiling {name}: {lines[-1] if lines else ''}")

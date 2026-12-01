@@ -2,10 +2,22 @@
 # Every test in one command.
 #
 #   . tools/toolchain.env && sh tools/test.sh          # about 10 minutes once the circuits are compiled
-#   . tools/toolchain.env && sh tools/test.sh full     # needs 6 GB of free memory
+#   . tools/toolchain.env && sh tools/test.sh full     # see the memory each host took, below
 # The first run compiles every circuit it touches (four to six minutes for each of the large ones).
 # From a fresh copy, compiling included, the full run took an hour and a half on an Apple M3 with
-# 16 GB (23 Nov 2026, before the circuits about one buyer for longer requests were added).
+# 16 GB (23 Nov 2026, before the circuits about one buyer for longer requests were added), and
+# 2 h 9 min on an AMD Ryzen 7 8845HS with 30 GiB under Linux (1 Dec 2026).
+#
+# Memory. The 6 GB once given here came from the proving steps on the M3 and was never measured
+# for the compiles. On the Linux machine (1 Dec 2026, issue #3) compiling the circuit about one
+# buyer for requests of 16,384 bytes (debtor_k2_m16384, step "one buyer, longer requests") took a
+# peak of 28.1 GB resident, growing about 1.5 GB a second, and brought the machine close to
+# locking up; the next largest steps were the compiles of agg_leaf_k10_open (10.5 GB) and
+# agg_leaf_k10 (10.3 GB) and the proving of agg_leaf_k1_m32768 (9.4 GB). Where the host reports
+# available memory (Linux), the tools do not start that compile with less than 27 GiB available,
+# and the step then says it skipped that circuit; it stays in `full`. They also stop any compile
+# when available memory falls under 2 GiB (tools/efi/agg.py). The same compile on the M3 has not
+# been measured yet.
 #
 # One circuit needs more room to compile than the rest, the one about one buyer for a request of
 # 32,768 bytes (debtor_k1_m32768): on that machine the compiler took 18 GB of swap in 45 seconds
@@ -30,8 +42,8 @@
 # (PF_EFI_REAL_NOTEBOOK, see tools/efi/test_real_pair.py).
 #
 # PF_BEFORE_STEP, if set, is a command run before every step. On a machine that is short of memory
-# it can wait until there is room: the large steps take up to 6 GB each, one after another. If it
-# fails, the step is not run and counts as failed.
+# it can wait until there is room: the large steps run one after another. If it fails, the step is
+# not run and counts as failed.
 #
 # Needs: nargo and Python with lxml and cryptography for everything; bb for the aggregation tests
 # and the demonstration; scarb, snforge and universal-sierra-compiler for the contract tests;

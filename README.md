@@ -253,7 +253,8 @@ python3 tools/efi/opening.py check --opening /tmp/opening.json --proof /tmp/agg 
 python3 tools/efi/opening.py compare --opening /tmp/opening.json --authority lookup.json --taxpayer-cert certificate.der
 
 sh tools/test.sh                              # every fast test, about 10 minutes once compiled
-sh tools/test.sh full                         # adds the large circuits, long invoices, contracts, local network
+sh tools/test.sh full                         # adds the large circuits, long invoices, contracts, local network;
+                                              # one compile in it took 28.1 GB on Linux (see Limits)
 PF_ONE_BUYER_32768=1 sh tools/test.sh full    # and the one-buyer circuit for a request of 32,768 bytes (see Limits)
 ```
 
@@ -380,6 +381,16 @@ on neither network.
   12 GB. The circuit was compiled and tested on its own in a working copy (the cases of
   `test_debtor.py --longest`, and one proof made and verified); it is not part of `test.sh full`
   unless asked for, so the full run from a fresh copy does not cover it.
+- Compiling the circuit about one buyer for requests of 16,384 bytes (`debtor_k2_m16384`) takes
+  more memory than any other step: a peak of 28.1 GB resident on a Linux x86_64 machine with
+  30 GiB, growing about 1.5 GB a second, which brought that machine close to locking up (1 Dec
+  2026, issue #3). Where the host reports available memory (Linux), the tools do not start that
+  compile with less than 27 GiB available, and stop any compile when available memory falls
+  under 2 GiB; `test.sh full` then says it skipped that circuit. A verifier is affected too:
+  `pf.py verify` finds the circuit of a proof about one buyer by deriving the key of each circuit
+  with its number of slots, so a proof with two slots makes it compile this circuit, and an
+  invalid proof with one slot the circuit for 32,768 bytes. The same compile on the Apple M3 of
+  the measurements has not been measured.
 - On Starknet the statement about one buyer has a verifier for the circuit of ten short
   requests only. The four circuits for longer requests have none, so their proofs are checked
   off chain (`pf.py verify`) and cannot be recorded in the registry. The reason is cost: every
