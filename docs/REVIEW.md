@@ -96,6 +96,11 @@ Read so far: `request.nr`, `response.nr`, `format.nr`, `batch.nr`, `debtor.nr`. 
 
 Found so far:
 
+- Reading `buyer.nr` (which notes that canonical XML leaves a raw '>' in attribute values) showed
+  the same in a tool: `opening.py` looked for the seller's number with `<Seller [^>]*IDNum=`, so a
+  '>' in Address, which sorts before IDNum, hid it and the opening named no seller. Changed: the
+  start tag is found as for <Invoice> (commit 2a24b39, with a case in
+  `tools/efi/test_opening.py`).
 - README, "What a proof says": "every receipt is signed by the authority key, names the request it
   answers, and was dated by the authority in the stated year". `batch::receipt_in_year` also
   accepts a receipt dated 1 to 3 January of the next year (an invoice of New Year's Eve registered
