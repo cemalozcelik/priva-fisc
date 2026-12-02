@@ -13,11 +13,14 @@
 # buyer for requests of 16,384 bytes (debtor_k2_m16384, step "one buyer, longer requests") took a
 # peak of 28.1 GB resident, growing about 1.5 GB a second, and brought the machine close to
 # locking up; the next largest steps were the compiles of agg_leaf_k10_open (10.5 GB) and
-# agg_leaf_k10 (10.3 GB) and the proving of agg_leaf_k1_m32768 (9.4 GB). Where the host reports
-# available memory (Linux), the tools do not start that compile with less than 27 GiB available,
-# and the step then says it skipped that circuit; it stays in `full`. They also stop any compile
-# when available memory falls under 2 GiB (tools/efi/agg.py). The same compile on the M3 has not
-# been measured yet.
+# agg_leaf_k10 (10.3 GB) and the proving of agg_leaf_k1_m32768 (9.4 GB). On the M3 with 16 GB the
+# same compile finished in 273 s with a peak memory footprint of 26.4 GB, 6.0 GB of it resident and
+# the rest compressed or in swap, so free disk fell from 32 to 14 GB (2 Dec 2026, measured by Rohat
+# Kahraman; an earlier attempt with 23 GB free was stopped under 12 GB). Where the host reports
+# memory (Linux), the tools do not start that compile with less than 27 GiB of available memory
+# plus free swap, and stop any compile when that falls under 2 GiB; where it does not (macOS), they
+# do not start it with less than 20 GiB of free disk (tools/efi/agg.py, tested without compiling
+# by tools/efi/test_compile_room.py). The step then says it skipped that circuit; it stays in `full`.
 #
 # One circuit needs more room to compile than the rest, the one about one buyer for a request of
 # 32,768 bytes (debtor_k1_m32768): on that machine the compiler took 18 GB of swap in 45 seconds
@@ -94,6 +97,7 @@ step "invoice signed again"        python3 tools/efi/test_replay.py
 step "spot check and comparison"   python3 tools/efi/test_opening.py
 step "command line on files"       python3 tools/test_cli.py
 step "aggregation, leaves of 1"    python3 tools/efi/test_agg.py
+step "room checks before compiling" python3 tools/efi/test_compile_room.py
 
 if [ "${1:-}" = "full" ]; then
     step "10 invoices"                 python3 tools/efi/test_batch.py --k 10

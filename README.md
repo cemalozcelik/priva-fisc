@@ -269,7 +269,7 @@ python3 tools/efi/opening.py compare --opening /tmp/opening.json --authority loo
 
 sh tools/test.sh                              # every fast test, about 10 minutes once compiled
 sh tools/test.sh full                         # adds the large circuits, long invoices, contracts, local network;
-                                              # one compile in it took 28.1 GB on Linux (see Limits)
+                                              # one compile in it took 26-28 GB of memory (see Limits)
 PF_ONE_BUYER_32768=1 sh tools/test.sh full    # and the one-buyer circuit for a request of 32,768 bytes (see Limits)
 ```
 
@@ -403,13 +403,15 @@ on neither network.
 - Compiling the circuit about one buyer for requests of 16,384 bytes (`debtor_k2_m16384`) takes
   more memory than any other step: a peak of 28.1 GB resident on a Linux x86_64 machine with
   30 GiB, growing about 1.5 GB a second, which brought that machine close to locking up (1 Dec
-  2026, issue #3). Where the host reports available memory (Linux), the tools do not start that
-  compile with less than 27 GiB available, and stop any compile when available memory falls
-  under 2 GiB; `test.sh full` then says it skipped that circuit. A verifier is affected too:
-  `pf.py verify` finds the circuit of a proof about one buyer by deriving the key of each circuit
-  with its number of slots, so a proof with two slots makes it compile this circuit, and an
-  invalid proof with one slot the circuit for 32,768 bytes. The same compile on the Apple M3 of
-  the measurements has not been measured.
+  2026, issue #3). On the Apple M3 of the measurements (16 GB) it finished in 273 s with a peak
+  memory footprint of 26.4 GB, 6.0 GB resident and the rest compressed or in swap, and free disk
+  fell from 32 to 14 GB (2 Dec 2026). Where the host reports memory (Linux), the tools do not
+  start that compile with less than 27 GiB of available memory plus free swap, and stop any
+  compile when that falls under 2 GiB; where it does not (macOS), they do not start it with less
+  than 20 GiB of free disk. `test.sh full` then says it skipped that circuit. A verifier is
+  affected too: `pf.py verify` finds the circuit of a proof about one buyer by deriving the key of
+  each circuit with its number of slots, so a proof with two slots makes it compile this circuit,
+  and an invalid proof with one slot the circuit for 32,768 bytes.
 - On Starknet the statement about one buyer has a verifier for the circuit of ten short
   requests only. The four circuits for longer requests have none, so their proofs are checked
   off chain (`pf.py verify`) and cannot be recorded in the registry. The reason is cost: every
