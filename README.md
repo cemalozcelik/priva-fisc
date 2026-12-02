@@ -196,9 +196,23 @@ have to be confirmed on a real message. Nothing of it is in the Starknet registr
 ## Running it
 
 You need Noir 1.0.0, Barretenberg 6.0.0, Scarb 2.22.0, Starknet Foundry 0.64.1 with
-universal-sierra-compiler, Garaga built from commit `d97b4d3`, starknet-devnet 0.12.0, and Python
-3.12 with `lxml` and `cryptography`. `tools/toolchain.env` puts them on the path and expects this
-layout (set `PF_TOOLCHAIN` to use another directory than `~/.pf-toolchain`):
+universal-sierra-compiler 2.11.0, Garaga built from commit `d97b4d3`, starknet-devnet 0.12.0, Rust,
+and Python 3.12 with `lxml` and `cryptography`. `tools/install_toolchain.sh` installs all of them
+without sudo, on Linux x86_64 or macOS arm64 (both paths have been run, 1 Dec 2026: Linux on a
+Ryzen 7 8845HS, macOS on an M3 with 16 GB, in 7 minutes), from each tool's release for that host,
+and checks the SHA-256 of every file it downloads itself;
+Garaga, and the one git dependency of its Rust extension, are fetched by git and checked by commit
+id. Python is the standalone build of `astral-sh/python-build-standalone` on both hosts, not a
+python.org release. The script needs `curl`, `tar`, `git` and a C compiler and linker (for
+Garaga's Rust extension), and on Linux glibc 2.34 or later; it takes about 2.4 GB and does nothing
+for a tool already in place when run again. `tools/toolchain.env` puts nargo, bb, scarb, snforge,
+sncast, universal-sierra-compiler, Rust and that Python on the path (Garaga is reached through
+`$PF_GARAGA` and starknet-devnet by its path) and expects this layout (set `PF_TOOLCHAIN` to use
+another directory than `~/.pf-toolchain`, for both):
+
+```sh
+sh tools/install_toolchain.sh
+```
 
 | Under `~/.pf-toolchain` | What | Needed for |
 |---|---|---|
@@ -207,9 +221,10 @@ layout (set `PF_TOOLCHAIN` to use another directory than `~/.pf-toolchain`):
 | `scarb/bin/scarb` | Scarb 2.22.0, from the `software-mansion/scarb` release | contracts |
 | `snfoundry/bin/snforge`, `sncast` | Starknet Foundry 0.64.1 | contract tests, local network run |
 | `usc/bin/universal-sierra-compiler` | 2.11.0 | contract tests |
-| `devnet/starknet-devnet` | 0.12.0, from the `software-mansion/starknet-devnet` release | local network run |
+| `devnet/starknet-devnet` | 0.12.0, from the `0xSpaceShard/starknet-devnet` release | local network run |
 | `garaga/`, `garaga-venv/bin/garaga` | Garaga at commit `d97b4d3269fe`, installed from source into its own Python environment | regenerating the verifiers |
 | `rustup/`, `cargo/` | Rust | building Garaga and snforge's Scarb plugin |
+| `python/` | Python 3.12 with `lxml` and `cryptography` (the standalone build of `astral-sh/python-build-standalone`) | everything |
 
 The versions belong together: Garaga at that commit generates verifiers for proofs of
 Barretenberg 6.0.0, and Noir 1.0.0 is what that Barretenberg reads. Scarb 2.22.0 is there because
@@ -220,7 +235,7 @@ patch of two lines to build for it, which `tools/starknet/garaga.sh` fetches and
 ```sh
 . tools/toolchain.env
 
-python3 tools/demo.py    # the whole story in five minutes: an honest taxpayer, then an inflated invoice
+python3 tools/demo.py    # the whole story: an honest taxpayer, then an inflated invoice (five minutes once compiled; the first run compiles the circuits and took 34 minutes on a Ryzen 7 8845HS and 25 on an M3, 1 Dec 2026)
 
 python3 tools/pf.py prove --synthetic 10 --context 0x2a --out /tmp/proof    # 10 invented invoices
 python3 tools/pf.py verify /tmp/proof --context 0x2a    # valid; warns that the invented authority key is not listed
@@ -334,6 +349,10 @@ ones; times vary by a tenth from run to run. Leaves are proved one after another
 not grow with the number of invoices. The statement about one buyer has 381,165 gates for one
 invoice and 3,717,548 for ten. The limit of the setup used is 4,194,304 gates, and the large
 circuits were sized to it: the leaf of three long requests sits 4% under it.
+
+A second machine, AMD Ryzen 7 8845HS with 30 GB under Ubuntu 22.04, ran `sh tools/test.sh full`
+from a fresh clone at `d36b61a` on 1 Dec 2026, compiling included: all passed in 2 h 9 min, and
+one process of the run reached 28 GB of resident memory.
 
 On Starknet each kind of proof is accepted in one transaction: about 865M L2 gas for the batch of
 10, 860M for 3 invoices to one buyer and 821M for an aggregate of 25, under the documented limit
