@@ -1,0 +1,16 @@
+# Build backends for the one dependency of Garaga published only as source (starknet-py 0.30.0,
+# which builds with setuptools, wheel, build and Cython), with the SHA-256 of every file pip may take
+# for Python 3.12 on Linux x86_64 and macOS arm64 (from pypi.org, 1 Dec 2026). tools/install_toolchain.sh
+# installs them first and then builds without an isolated environment, so nothing unhashed is fetched.
+setuptools==84.2.1 \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+wheel==0.48.0 \
+    --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab
+build==1.6.1 \
+    --hash=sha256:ecd351a4be9d35a9eaaba244a7687143c9c7d4aea6ac964e7e7ddab20cbcf4e7
+Cython==3.3.2 \
+    --hash=sha256:087dd0dfd85a40f17f88befdd7a9448fcc7ed6689e70aae1ca003c7b87951138 \
+    --hash=sha256:15aec2b43368e9781a80e7e52ff470ffda8d93e1f115a47467b14fe189af1536 \
+    --hash=sha256:93ebae3f7d1cd0ce5e49cdc8df2e83c54596fe2f1971767738efb78f43e4032b
+pyproject_hooks==1.3.3 \
+    --hash=sha256:5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b
