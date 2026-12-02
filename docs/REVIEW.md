@@ -105,5 +105,4 @@ Found so far:
   answers, and was dated by the authority in the stated year". `batch::receipt_in_year` also
   accepts a receipt dated 1 to 3 January of the next year (an invoice of New Year's Eve registered
   after midnight), in the batch, the aggregate leaves and the statement about one buyer, and its
-  unit test says so. The sentence cannot be pointed to in the code as written; an issue is to be
-  opened.
+  unit test says so. The sentence cannot be pointed to in the code as written. Open: #8.
