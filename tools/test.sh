@@ -80,6 +80,7 @@ step "the same, Albanian format"   python3 tools/efi/test_debtor.py --format al
 step "e-invoices in a signed answer" python3 tools/efi/test_einvoice.py
 step "invoice signed again"        python3 tools/efi/test_replay.py
 step "spot check and comparison"   python3 tools/efi/test_opening.py
+step "verifier's ledger rule"       python3 tools/test_ledger.py
 step "command line on files"       python3 tools/test_cli.py
 step "aggregation, leaves of 1"    python3 tools/efi/test_agg.py
 
