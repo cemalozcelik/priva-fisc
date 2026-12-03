@@ -20,6 +20,7 @@ so is an Albanian invoice of 10 lines (that format has circuits for short reques
 invoice too long for any circuit is refused.
 """
 import argparse
+import decimal
 import json
 import os
 import random
@@ -322,10 +323,10 @@ def main():
                        "--out", os.path.join(d, "ei_none"))
         report("e-invoices: no open invoice to the buyer named, no proof",
                code != 0 and "no open commercial invoice" in out and not os.path.exists(os.path.join(d, "ei_none", "proof")), out[-300:])
-        code, out = pf("prove", "--einvoices", answer, "--buyer", ei_buyer, "--threshold", str(float(ei_total) + 1), "--context", "0x66",
+        code, out = pf("prove", "--einvoices", answer, "--buyer", ei_buyer, "--threshold", str(decimal.Decimal(ei_total) + 1), "--context", "0x66",
                        "--out", os.path.join(d, "ei_above"))
         report("e-invoices: threshold above their total is refused",
-               code != 0 and not os.path.exists(os.path.join(d, "ei_above", "proof")), out[-300:])
+               code != 0 and "--threshold must be" not in out and not os.path.exists(os.path.join(d, "ei_above", "proof")), out[-300:])
         code, out = pf("verify", to_buyer, "--context", "0x33", "--seller", "TIN:12345678")
         report("a proof from registration messages names the seller by its key (exit 7)",
                code == 7 and "names the seller by its key" in out, out[-300:])
@@ -352,6 +353,11 @@ def main():
         refused = os.path.join(d, "refused")
         code, out = pf("prove", "--out", refused, "--threshold", above, *common)
         report("prove: threshold above the total is refused", code != 0 and not os.path.exists(os.path.join(refused, "proof")), out[-200:])
+        for typed in ("1.005", "-5", "nan", "inf", "1e3", "1,50"):
+            code, out = pf("prove", "--out", refused, "--threshold", typed, "--year", str(c["year"]), "--context", "0x33", request, receipt)
+            report(f"prove: threshold {typed!r} is refused with a reason, not rounded",
+                   code != 0 and "--threshold must be" in out and "Traceback" not in out
+                   and not os.path.exists(os.path.join(refused, "proof")), out[-200:])
         code, out = pf("prove", "--out", refused, "--threshold", total, "--year", str(c["year"] + 1), "--context", "0x33", request, receipt)
         report("prove: another year is refused", code != 0 and not os.path.exists(os.path.join(refused, "proof")), out[-200:])
         code, out = pf("prove", "--out", refused, "--threshold", total, "--year", str(c["year"]), request, receipt)

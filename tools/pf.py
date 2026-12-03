@@ -85,6 +85,7 @@ published specification only (tools/efi/einvoice.py).
 Run `. tools/toolchain.env` first.
 """
 import argparse
+import decimal
 import json
 import os
 import re
@@ -153,6 +154,17 @@ def parse_buyer(text):
     if not BUYER_FORM.fullmatch(text):
         sys.exit("--buyer must look like TIN:02345678: the kind of identifier, a colon, the number")
     return buyer_reader.pack(*text.split(":"))
+
+
+def parse_cents(text):
+    """A threshold as typed (1500.00, 1500.5, 1500): cents, exactly. More than two decimals, a sign,
+    an exponent or a value the circuits cannot hold (a u64 of cents) is refused, not rounded."""
+    if not re.fullmatch(r"[0-9]{1,18}(\.[0-9]{1,2})?", text or ""):
+        sys.exit(f"--threshold must be an amount such as 1500.00 (at most two decimals, no sign): {text!r}")
+    cents = int(decimal.Decimal(text) * 100)
+    if cents >= 2 ** 64:
+        sys.exit(f"--threshold is too large: {text}")
+    return cents
 
 
 def decode_one_buyer(values, fmt, circuit):
@@ -233,7 +245,7 @@ def prove_one_buyer(a):
             sys.exit("the files are not all signed by one taxpayer key and one authority key")
         # Unused slots repeat the last pair: every slot must hold a well-formed signed pair.
         s = {"invoices": invoices + [invoices[-1]] * (slots - n), "taxpayer_modulus": tmods.pop(),
-             "issuer_modulus": imods.pop(), "count": n, "buyer": wanted, "threshold": round(float(a.threshold) * 100),
+             "issuer_modulus": imods.pop(), "count": n, "buyer": wanted, "threshold": parse_cents(a.threshold),
              "context": agg.parse_context(a.context), "year": a.year}
 
     package = os.path.join(ROOT, "noir", circuit)
@@ -351,7 +363,7 @@ def prove_einvoices(a):
     try:
         with open(prover_file, "w") as f:
             f.write(ei.prover_toml(bytes(doc), signature, modulus, [e["offset"] for e in counted], len(counted),
-                                   ei.party_id(buyer), ei.party_id(seller), round(float(a.threshold) * 100), context))
+                                   ei.party_id(buyer), ei.party_id(seller), parse_cents(a.threshold), context))
         run(["nargo", "execute", "-p", f"Prover{tag}", f"witness{tag}"], cwd=package, what="the statement does not hold for this answer; witness generation")
         with tempfile.TemporaryDirectory() as tmp:
             run(["bb", "prove", "-b", os.path.join(package, "target", f"{ei.CIRCUIT}.json"), "-w", witness, "-o", tmp, "-t", "evm", "--write_vk"], what="proving")
@@ -401,7 +413,7 @@ def prove(a):
         if len(tmods) != 1 or len(imods) != 1:
             sys.exit("the files are not all signed by one taxpayer key and one authority key")
         k, tmod, imod = len(invoices), tmods.pop(), imods.pop()
-        threshold = round(float(a.threshold) * 100)
+        threshold = parse_cents(a.threshold)
         context = agg.parse_context(a.context)
         year = a.year
     longest = max(len(i["doc"]) for i in invoices)
@@ -650,7 +662,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--threshold", help="minimum sum of totals, in EUR (e.g. 1500.00)")
     p.add_argument("--year", type=int)
-    p.add_argument("--context", help="hex value the verifier issued for this presentation; random if omitted")
+    p.add_argument("--context", help="hex value the verifier issued for this presentation; required with signed files, random if omitted with --synthetic")
     p.add_argument("--synthetic", type=int, metavar="N")
     p.add_argument("--format", default="me", choices=[f.name for f in formats.ALL],
                    help="with --synthetic: the country format of the invented invoices (default me)")
