@@ -173,6 +173,8 @@ def main():
 
         code, out = pf("verify", proof, "--context", "0x33")
         report("verify: valid, authority key not listed (exit 2)", code == 2 and "PROOF VALID" in out and "NOT IN registry" in out, out[-200:])
+        dates = f"dated by the authority in {c['year']} or on 1 to 3 January {c['year'] + 1}"
+        report("verify: says when the receipts may be dated, with the year", dates in out, out[-600:])
         code, out = pf("verify", proof, "--context", "0x34")
         report("verify: made for another context (exit 4)", code == 4 and "NOT the expected one" in out, out[-200:])
         code, out = pf("verify", proof, "--context", "0x33", "--taxpayer-cert", request)
@@ -198,6 +200,7 @@ def main():
                and "format of the invoices : Montenegro" in out and " EUR" in out, out[-300:])
         code, out = pf("verify", to_buyer, "--context", "0x33")
         report("one buyer: without --buyer the tag is shown, not compared", code == 2 and "not compared: no --buyer given" in out, out[-300:])
+        report("one buyer: says when the receipts may be dated, with the year", dates in out, out[-600:])
         code, out = pf("verify", to_buyer, "--context", "0x33", "--buyer", "TIN:87654321")
         report("one buyer: another buyer expected (exit 6)", code == 6 and "issued to somebody else" in out, out[-300:])
         code, out = pf("verify", to_buyer, "--context", "0x33", "--buyer", "TIN:12345678", "--ledger", ledger)

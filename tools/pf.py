@@ -167,6 +167,13 @@ def parse_cents(text):
     return cents
 
 
+def receipt_dates(year):
+    """When the circuits take a receipt to be dated (noir/pf_efi/src/batch.nr, receipt_in_year): in
+    the stated year, or on 1 to 3 January of the next, since an invoice of 31 December issued
+    without a connection may be registered within two days (issue #8)."""
+    return f"dated by the authority in {year} or on 1 to 3 January {year + 1}"
+
+
 def decode_one_buyer(values, fmt, circuit):
     k, count = agg.one_buyer_slots(values), values[5]
     if not 1 <= count <= k:
@@ -545,13 +552,15 @@ def verify(a):
         print(f"                           sum of amounts >= {st['threshold_cents'] // 100}.{st['threshold_cents'] % 100:02d} {fmt.currency}")
     elif one_buyer:
         print(f"  what is proved         : {k} invoice(s) issued to one buyer in {st['year']}, each signed by the")
-        print("                           taxpayer key and each with an authority receipt for the same request;")
+        print("                           taxpayer key and each with an authority receipt for the same request,")
+        print(f"                           {receipt_dates(st['year'])};")
         print("                           none with a negative total; no receipt used twice;")
         print(f"                           sum of totals >= {st['threshold_cents'] // 100}.{st['threshold_cents'] % 100:02d} {fmt.currency}")
     else:
         print(f"  what is proved         : {k} consecutive invoice(s) of one business unit and one device,")
         print(f"                           issued in {st['year']}, each signed by the taxpayer key and each with")
-        print("                           an authority receipt for the same request; no receipt used twice;")
+        print("                           an authority receipt for the same request,")
+        print(f"                           {receipt_dates(st['year'])}; no receipt used twice;")
         print(f"                           sum of totals >= {st['threshold_cents'] // 100}.{st['threshold_cents'] % 100:02d} EUR")
         print(f"  starts at ordinal 1    : {'yes' if st['starts_at_ordinal_one'] else 'no'}")
     if not stated:
