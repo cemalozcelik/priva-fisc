@@ -89,12 +89,14 @@ Found:
   ahead puts on 2 January; with the clock of both formats (60 minutes) this cannot happen.
   Not changed.
 
-## 2 Dec 2026: noir/pf_efi (begun)
+## 2 and 4 Dec 2026: noir/pf_efi, with noir/pf_agg
 
-Read so far: `request.nr`, `response.nr`, `format.nr`, `batch.nr`, `debtor.nr`. Left: `buyer.nr`,
-`agg.nr`, `spot.nr`, `einvoice.nr`, then the tests of this package.
+Read on 2 Dec: `request.nr`, `response.nr`, `format.nr`, `batch.nr`, `debtor.nr`. Read on 4 Dec:
+`buyer.nr`, `agg.nr`, `spot.nr`, `einvoice.nr` (1,446 lines), and `noir/pf_agg/src/lib.nr` with
+the mains of `agg_node`, `agg_top` and `agg_sorted_s4096`, which use them. Run: `nargo test` in
+`noir/pf_efi` (134 tests, passed), `tools/efi/test_einvoice.py` (26 cases, passed, 1 min 22 s).
 
-Found so far:
+Found:
 
 - Reading `buyer.nr` (which notes that canonical XML leaves a raw '>' in attribute values) showed
   the same in a tool: `opening.py` looked for the seller's number with `<Seller [^>]*IDNum=`, so a
@@ -106,3 +108,30 @@ Found so far:
   accepts a receipt dated 1 to 3 January of the next year (an invoice of New Year's Eve registered
   after midnight), in the batch, the aggregate leaves and the statement about one buyer, and its
   unit test says so. The sentence cannot be pointed to in the code as written. Open: #8.
+- What was checked in the four files of 4 Dec, and held:
+  - `buyer.nr`: the reading cannot be steered by attribute values; two different pairs never pack
+    to one identifier; the start tag must close before the closing tags of the signed bytes.
+  - `agg.nr` with `pf_agg`: the challenge gamma is a hash of the commitments to both lists, and
+    every proof in the tree must carry the same gamma, context, year and key hashes. The sorted
+    list must hold as many codes as the run, each under 2^128. The depth is bounded before the
+    sums are compared with the threshold.
+  - `spot.nr`: leaf and join hashes are kept apart by their domains, so a node cannot pass for a
+    leaf. Every sum on the path is bound by the root. The point is the high 12 bytes of
+    r x sum, which fits 20 bytes because the sum is held under 2^96.
+  - `einvoice.nr`: the counted elements are told apart by their offset and their code; each lies
+    inside the signed bytes; type, status and both tax numbers are read whole, up to the closing
+    quote.
+- Untested refusals: 17 of the readers' refusals in these files had no test. Changed: seventeen unit
+  tests (commit 4e3b81e). These are tests only: the bytecode of `batch_k1`, `debtor_k1`,
+  `spot_open_k10` and `einvoice_al_k10` is the same as on main.
+- `einvoice_al_k10` refuses two counted elements with one e-invoice code, but no case of
+  `tools/efi/test_einvoice.py` reached that check. Changed: a case with such an answer, refused for
+  that reason (commit bef4101). `einvoice.countable` would still select both elements. The circuit
+  then refuses them, with that reason. Not changed.
+- `tools/efi/test_einvoice.py` checks only that a bad case is refused, not why. A case can pass on
+  a refusal it was not written for. Not changed: the reasons are printed beside each case.
+- `einvoice.nr` reads the day of the answer as written in `SendDateTime`, in the authority's
+  offset, so a time near midnight gives the local day, not the UTC one. A day up to 31 is taken
+  in every month, as in `formats.read_time`. Tax numbers and the buyer's IDNum take lower-case
+  letters too; a tag made from upper case will not match one written in lower case. Not changed;
+  none of these lets a wrong statement be proved.
