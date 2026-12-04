@@ -47,8 +47,11 @@ Give the same value to `verify --context`: a proof made for another context is r
 A proof alone cannot show that it was not presented before: that needs memory. `verify --ledger
 FILE` keeps it: the nullifiers of every proof accepted with that file are written to it, and a
 proof that repeats one of them in the same context is refused. (The Starknet registry does the same
-on a chain.) A verifier who uses neither, or who accepts whatever context a proof carries, has no
-protection against the same invoices being shown twice.
+on a chain.) Only proofs under a production authority key share the list of a context; a proof
+under any other key is compared with and recorded in a list of that key's own, so a receipt
+signed under a key of someone's own cannot make a genuine invoice look presented before
+(tools/ledger.py). A verifier who uses neither, or who accepts whatever context a proof carries,
+has no protection against the same invoices being shown twice.
 
 Exit status of `verify`: 0 valid, with a production authority key; 1 invalid; 2 valid, but the
 authority key is not listed or is not a production key; 3 the certificate given is not the
@@ -82,6 +85,7 @@ published specification only (tools/efi/einvoice.py).
 Run `. tools/toolchain.env` first.
 """
 import argparse
+import decimal
 import json
 import os
 import re
@@ -101,6 +105,8 @@ import debtor_inputs  # noqa: E402
 import einvoice as ei  # noqa: E402
 import formats  # noqa: E402
 import keyhash  # noqa: E402
+import ledger  # noqa: E402
+from ledger import LedgerError  # noqa: E402
 import opening  # noqa: E402
 import poseidon2  # noqa: E402
 
@@ -148,6 +154,17 @@ def parse_buyer(text):
     if not BUYER_FORM.fullmatch(text):
         sys.exit("--buyer must look like TIN:02345678: the kind of identifier, a colon, the number")
     return buyer_reader.pack(*text.split(":"))
+
+
+def parse_cents(text):
+    """A threshold as typed (1500.00, 1500.5, 1500): cents, exactly. More than two decimals, a sign,
+    an exponent or a value the circuits cannot hold (a u64 of cents) is refused, not rounded."""
+    if not re.fullmatch(r"[0-9]{1,18}(\.[0-9]{1,2})?", text or ""):
+        sys.exit(f"--threshold must be an amount such as 1500.00 (at most two decimals, no sign): {text!r}")
+    cents = int(decimal.Decimal(text) * 100)
+    if cents >= 2 ** 64:
+        sys.exit(f"--threshold is too large: {text}")
+    return cents
 
 
 def decode_one_buyer(values, fmt, circuit):
@@ -228,7 +245,7 @@ def prove_one_buyer(a):
             sys.exit("the files are not all signed by one taxpayer key and one authority key")
         # Unused slots repeat the last pair: every slot must hold a well-formed signed pair.
         s = {"invoices": invoices + [invoices[-1]] * (slots - n), "taxpayer_modulus": tmods.pop(),
-             "issuer_modulus": imods.pop(), "count": n, "buyer": wanted, "threshold": round(float(a.threshold) * 100),
+             "issuer_modulus": imods.pop(), "count": n, "buyer": wanted, "threshold": parse_cents(a.threshold),
              "context": agg.parse_context(a.context), "year": a.year}
 
     package = os.path.join(ROOT, "noir", circuit)
@@ -346,7 +363,7 @@ def prove_einvoices(a):
     try:
         with open(prover_file, "w") as f:
             f.write(ei.prover_toml(bytes(doc), signature, modulus, [e["offset"] for e in counted], len(counted),
-                                   ei.party_id(buyer), ei.party_id(seller), round(float(a.threshold) * 100), context))
+                                   ei.party_id(buyer), ei.party_id(seller), parse_cents(a.threshold), context))
         run(["nargo", "execute", "-p", f"Prover{tag}", f"witness{tag}"], cwd=package, what="the statement does not hold for this answer; witness generation")
         with tempfile.TemporaryDirectory() as tmp:
             run(["bb", "prove", "-b", os.path.join(package, "target", f"{ei.CIRCUIT}.json"), "-w", witness, "-o", tmp, "-t", "evm", "--write_vk"], what="proving")
@@ -396,7 +413,7 @@ def prove(a):
         if len(tmods) != 1 or len(imods) != 1:
             sys.exit("the files are not all signed by one taxpayer key and one authority key")
         k, tmod, imod = len(invoices), tmods.pop(), imods.pop()
-        threshold = round(float(a.threshold) * 100)
+        threshold = parse_cents(a.threshold)
         context = agg.parse_context(a.context)
         year = a.year
     longest = max(len(i["doc"]) for i in invoices)
@@ -455,10 +472,12 @@ def verify(a):
     cert = None
     if a.taxpayer_cert:
         cert = keyhash.describe(keyhash.load_cert(a.taxpayer_cert, a.taxpayer_cert.lower().endswith(".xml")))
-    ledger = {}
-    if a.ledger and os.path.exists(a.ledger):
-        with open(a.ledger) as f:
-            ledger = json.load(f)
+    book = None
+    if a.ledger:
+        try:
+            book = ledger.load(a.ledger)
+        except (LedgerError, OSError) as e:
+            sys.exit(f"cannot read the ledger {a.ledger}: {e}")
 
     values = read_values(os.path.join(a.dir, "public_inputs"))
     stated = len(values) == ei.PUBLIC_VALUES   # e-invoices as the authority states them
@@ -585,7 +604,11 @@ def verify(a):
             fresh = False
             print("  day of the answer      : this kind of proof is not made from an answer of the authority")
     print(f"  published              : {published}")
-    seen = set(ledger.get(st["context"], []))
+    key_hash = hex(int(st["issuer_key_hash"], 16))
+    if book:
+        # Keys listed as production keys since they were last seen join the shared lists here.
+        ledger.promote(book, {hex(h) for h, e in keys.items() if e.get("environment") == "production"})
+    seen = ledger.seen(book, st["context"], key_hash, production) if book else set()
     repeated = [n for n in nullifiers if n in seen]
     if not a.ledger:
         print("  presented before       : not checked (no --ledger given); the nullifiers are:")
@@ -595,6 +618,9 @@ def verify(a):
         print(f"  presented before       : YES - {len(repeated)} nullifier(s) of this proof are already in the ledger")
     else:
         print("  presented before       : no (compared with the ledger)")
+    if a.ledger and not production:
+        print("                           (kept apart, under this authority key only: a proof under a key")
+        print("                           that is not a production key cannot touch the shared list)")
     cert_ok = True
     if cert and stated:
         cert_ok = False
@@ -623,9 +649,9 @@ def verify(a):
         return 3
     if a.ledger:
         # Remembered only once nothing above objected to this presentation.
-        ledger[st["context"]] = sorted(seen | set(nullifiers))
+        ledger.record(book, st["context"], key_hash, production, nullifiers)
         with open(a.ledger, "w") as f:
-            json.dump(ledger, f, indent=1)
+            f.write(ledger.dumps(book))
     return 0 if production else 2
 
 
@@ -636,7 +662,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--threshold", help="minimum sum of totals, in EUR (e.g. 1500.00)")
     p.add_argument("--year", type=int)
-    p.add_argument("--context", help="hex value the verifier issued for this presentation; random if omitted")
+    p.add_argument("--context", help="hex value the verifier issued for this presentation; required with signed files, random if omitted with --synthetic")
     p.add_argument("--synthetic", type=int, metavar="N")
     p.add_argument("--format", default="me", choices=[f.name for f in formats.ALL],
                    help="with --synthetic: the country format of the invented invoices (default me)")

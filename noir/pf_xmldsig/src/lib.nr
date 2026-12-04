@@ -717,3 +717,50 @@ fn test_parse_uint_and_code() {
 fn test_registration_code_rejects_uppercase() {
     let _ = parse_registration_code("XY987zw654".as_bytes());
 }
+
+#[test(should_fail_with = "rsa key: modulus is not 2048 bits")]
+fn test_key_hash_rejects_a_modulus_without_its_top_limb() {
+    let mut modulus: [u128; 18] = [7; 18];
+    modulus[17] = 0;
+    let _ = rsa_key_hash(modulus);
+}
+
+#[test(should_fail)]
+fn test_key_hash_rejects_a_modulus_over_2048_bits() {
+    let mut modulus: [u128; 18] = [7; 18];
+    modulus[17] = 0x100; // bit 2048 set
+    let _ = rsa_key_hash(modulus);
+}
+
+#[test(should_fail)]
+fn test_key_hash_rejects_a_limb_over_120_bits() {
+    let mut modulus: [u128; 18] = [7; 18];
+    modulus[3] = 1 << 120;
+    modulus[17] = 0x80;
+    let _ = rsa_key_hash(modulus);
+}
+
+#[test(should_fail_with = "amount: malformed")]
+fn test_parse_amount_rejects_a_lone_minus() {
+    let _ = parse_amount_until_quote(pad("-\" TotPriceWoVAT=".as_bytes()));
+}
+
+#[test(should_fail_with = "amount: malformed")]
+fn test_parse_amount_rejects_minus_plain_zero() {
+    let _ = parse_amount_until_quote(pad("-0\" TotPriceWoVA".as_bytes()));
+}
+
+#[test(should_fail_with = "amount: misplaced '.'")]
+fn test_parse_amount_rejects_a_leading_dot() {
+    let _ = parse_amount_until_quote(pad(".50\" TotPriceWoV".as_bytes()));
+}
+
+#[test(should_fail_with = "amount: malformed")]
+fn test_parse_amount_rejects_three_decimals() {
+    let _ = parse_amount_until_quote(pad("17.150\" TotPrice".as_bytes()));
+}
+
+#[test(should_fail_with = "integer: not terminated")]
+fn test_parse_uint_rejects_a_number_that_fills_the_window() {
+    let _ = parse_uint_until_quote::<16>(pad("1234567890123456".as_bytes()));
+}

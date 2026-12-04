@@ -71,6 +71,9 @@ import sys
 import tempfile
 import tomllib
 
+from cryptography import x509
+from cryptography.x509.oid import NameOID
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import buyer as buyer_reader  # noqa: E402
@@ -108,7 +111,13 @@ def opening_of(doc, fic, salt):
             raise ValueError(f"attribute {name.decode()} not found")
         return m.group(1).decode()
 
-    seller = re.search(rb'<Seller [^>]*\bIDNum="([^"]*)"', doc)
+    # The seller's start tag, found as the start tag of <Invoice> is: a value may hold a raw '>'
+    # (canonical XML escapes it in text, not in attribute values), and Address sorts before IDNum.
+    seller, at = None, bytes(doc).find(b"<Seller ")
+    if at >= 0:
+        rest = bytes(doc)[at:]
+        end = re.sub(rb'"[^"]*"', lambda m: b'"' + b"x" * (len(m.group(0)) - 2) + b'"', rest).find(b">")
+        seller = re.search(rb' IDNum="([^"]*)"', rest[:end]) if end >= 0 else None
     return {
         "iic": attr(b"IIC"),
         "fic": bytes(fic).decode(),
@@ -405,8 +414,13 @@ def differences(o, lookup, certificate_subject=None):
         out.append("buyer")
     if certificate_subject is not None:
         # The certificate names its holder by tax number in organizationIdentifier (2.5.4.97),
-        # written VATME-<number>.
-        m = re.search(r"VATME-([0-9]+)", certificate_subject)
+        # written VATME-<number>. Only that attribute is read: the same text in another one, such
+        # as the common name, says nothing about the holder.
+        try:
+            ids = x509.Name.from_rfc4514_string(certificate_subject).get_attributes_for_oid(NameOID.ORGANIZATION_IDENTIFIER)
+        except ValueError:
+            ids = []
+        m = re.fullmatch(r"VATME-([0-9]+)", ids[0].value) if len(ids) == 1 else None
         seller = str(lookup.get("seller_tin", "")) if isinstance(lookup, dict) else ""
         if m is None or not seller or seller != m.group(1):
             out.append("seller")
