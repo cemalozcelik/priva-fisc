@@ -18,7 +18,9 @@ For one taxpayer key and one authority key:
 
 - every invoice request is signed by the taxpayer key;
 - every receipt is signed by the authority key, names the request it answers, and was dated by the
-  authority in the stated year;
+  authority in the stated year, or on 1 to 3 January of the next (an invoice issued on 31 December
+  without a connection may be registered within two days, article 17 of the fiscalization law;
+  the third day is slack);
 - as the taxpayer signed them, all invoices come from one business unit and device, carry the
   stated year, and are numbered without a gap;
 - no receipt is used twice;
@@ -420,6 +422,12 @@ on neither network.
   rebuilt from a fixed text that holds a time with an offset, which is what the one real receipt
   we have carries. And a Montenegrin request without a device code is refused: today's schema
   makes the code mandatory, the schema of 2020 did not for non-cash invoices.
+- A receipt must be dated in the stated year or on 1 to 3 January of the next
+  (`receipt_in_year` in `noir/pf_efi/src/batch.nr`). Invoices entered later from the paper book
+  may be registered within five days (article 18 of the fiscalization law), so one written on 30
+  or 31 December and registered on 4 or 5 January cannot be proved under its year. This is left
+  as a known limit until a circuit changes for another reason: the keys and the class hashes on
+  mainnet depend on the circuits (issue #8).
 - Invoice type and corrective references are not read yet. The seller's tax number is not read
   from the invoice on purpose: it is a field the taxpayer writes, while the signing certificate
   carries the same identity vouched for by the certificate authority.
