@@ -139,6 +139,15 @@ def main():
     s["count"] = len(s["offsets"])
     refuse("an invoice of another seller", s)
 
+    def same_code(mixed, seller, buyer):
+        mine = [e for e in mixed if e["BuyerTin"] == buyer and e["Status"] == "ACCEPTED" and e["DocType"] == "380"
+                and not e["Amount"].startswith("-")]
+        mine[1]["EIC"] = mine[0]["EIC"]
+    s = base(rng, edit=same_code)
+    refuse("two elements with one e-invoice code", s)
+    if s["count"] != 3 or len({e["eic"] for e in s["counted"]}) != 2:
+        report("  (the case above counts both elements)", False, "the invented answer did not hold the repeat")
+
     # --- the selection itself ---
     s = base(rng)
     refuse("an invoice counted twice", dict(s, offsets=[s["offsets"][0]] + s["offsets"], count=s["count"] + 1))
