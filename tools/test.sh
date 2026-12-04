@@ -19,7 +19,8 @@
 # Kahraman; an earlier attempt with 23 GB free was stopped under 12 GB). Where the host reports
 # memory (Linux), the tools do not start that compile with less than 27 GiB of available memory
 # plus free swap, and stop any compile when that falls under 2 GiB; where it does not (macOS), they
-# do not start it with less than 20 GiB of free disk (tools/efi/agg.py, tested without compiling
+# do not start it with less than 32 GiB of free disk, what the finished run started with: with less
+# it would be stopped under the 12 GB floor below (tools/efi/agg.py, tested without compiling
 # by tools/efi/test_compile_room.py). The step then says it skipped that circuit; it stays in `full`.
 #
 # One circuit needs more room to compile than the rest, the one about one buyer for a request of

@@ -86,11 +86,13 @@ def main():
              and "memory and swap" in attempt("debtor_k2_m16384", 26, 100)),
             ("Linux, 28 GiB memory+swap, 5 GiB disk: k2_m16384 started",
              attempt("debtor_k2_m16384", 28, 5) == "started"),
-            ("macOS, 19 GiB disk: k2_m16384 not started",
-             attempt("debtor_k2_m16384", None, 19).startswith("not started")
-             and "asks for 20" in attempt("debtor_k2_m16384", None, 19)),
-            ("macOS, 21 GiB disk: k2_m16384 started",
-             attempt("debtor_k2_m16384", None, 21) == "started"),
+            ("macOS, 31 GiB disk: k2_m16384 not started",
+             attempt("debtor_k2_m16384", None, 31).startswith("not started")
+             and "asks for 32" in attempt("debtor_k2_m16384", None, 31)),
+            ("macOS, 26 GiB disk, as on the M3 on 3 Dec: k2_m16384 not started",
+             attempt("debtor_k2_m16384", None, 26).startswith("not started")),
+            ("macOS, 33 GiB disk: k2_m16384 started",
+             attempt("debtor_k2_m16384", None, 33) == "started"),
             ("Linux, 29 GiB disk: k1_m32768 still not started",
              attempt("debtor_k1_m32768", 60, 29).startswith("not started")),
             ("Linux, a circuit without a check starts with little room",

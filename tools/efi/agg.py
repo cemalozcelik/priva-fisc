@@ -100,10 +100,12 @@ ROOM_TO_COMPILE_GB = {"debtor_k1_m32768": 30}
 # GiB, as free_disk_gb counts them. Where the host reports memory, room counts as available memory
 # plus free swap: the compile is not started with less than it took, and every compile is stopped
 # when that room falls under MEMORY_FLOOR_GB. Where it does not (macOS), the compiler's memory goes
-# to swap on the disk, so the circuit asks for free disk instead, from DISK_TO_COMPILE_GB.
+# to swap on the disk, so the circuit asks for free disk instead, from DISK_TO_COMPILE_GB: what the
+# one finished run started with, since the compile used about 18 GB of it and a compile is stopped
+# under DISK_FLOOR_GB (with less, it would start and then fail instead of being skipped).
 MEMORY_FLOOR_GB = 2
 MEMORY_TO_COMPILE_GB = {"debtor_k2_m16384": 27}
-DISK_TO_COMPILE_GB = {"debtor_k2_m16384": 20}
+DISK_TO_COMPILE_GB = {"debtor_k2_m16384": 32}
 
 
 def free_disk_gb():

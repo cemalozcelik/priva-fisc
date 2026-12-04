@@ -413,7 +413,9 @@ on neither network.
   fell from 32 to 14 GB (2 Dec 2026). Where the host reports memory (Linux), the tools do not
   start that compile with less than 27 GiB of available memory plus free swap, and stop any
   compile when that falls under 2 GiB; where it does not (macOS), they do not start it with less
-  than 20 GiB of free disk. `test.sh full` then says it skipped that circuit. A verifier is
+  than 32 GiB of free disk, what the finished run started with (it used about 18 GB of it, and a
+  compile is stopped when free disk falls under 12 GB). `test.sh full` then says it skipped that
+  circuit. A verifier is
   affected too: `pf.py verify` finds the circuit of a proof about one buyer by deriving the key of
   each circuit with its number of slots, so a proof with two slots makes it compile this circuit,
   and an invalid proof with one slot the circuit for 32,768 bytes.
