@@ -100,8 +100,16 @@ def main():
         if all(longest <= 2048 for _, longest, _ in fmt.one_buyer_circuits):
             print(f"no circuits for longer requests in the format of {fmt.country}")
             return 1
+        skipped = []
         for k, longest, name in fmt.one_buyer_circuits:
             if longest <= 2048 or not (a.longest if longest == LONGEST else a.long):
+                continue
+            try:
+                agg.compiled(name)
+            except agg.NoRoom as e:
+                # Not run on this host, and said so; not a failure (tools/efi/agg.py, issue #3).
+                print(f"skipped: {e}", flush=True)
+                skipped.append(name)
                 continue
             run = runner(name, longest)
             print(f"{name}: up to {k} invoice(s), requests of up to {longest} bytes", flush=True)
@@ -121,7 +129,8 @@ def main():
             for t in ("other-buyer", "no-buyer", "credit-note", "below-threshold", "old-receipt", "other-format"):
                 accepted, _, why = run(debtor_inputs.synthetic(k, t, fmt=fmt, lines=TOO_LONG_FOR_SHORTER[longest]))
                 report(t, not accepted, "accepted" if accepted else f"rejected [{why}]")
-        print("all cases behave as required" if not failed else f"{failed} case(s) WRONG")
+        note = f" (skipped for want of room on this host: {', '.join(skipped)})" if skipped else ""
+        print(("all cases behave as required" if not failed else f"{failed} case(s) WRONG") + note)
         return 1 if failed else 0
 
     name, k = fmt.one_buyer_circuit(a.k), a.k

@@ -65,6 +65,10 @@ class StepFailed(Exception):
     """A circuit refused its inputs, or the prover could not make a valid proof."""
 
 
+class NoRoom(StepFailed):
+    """A compile was not started: this host lacks the room it was seen to need."""
+
+
 def pkg(name):
     return os.path.join(ROOT, "noir", name)
 
@@ -87,10 +91,37 @@ _compiled = {}
 # that circuit, while it is not compiled yet, is not started without the room it was seen to need.
 DISK_FLOOR_GB = 12
 ROOM_TO_COMPILE_GB = {"debtor_k1_m32768": 30}
+# Memory, where the host says how much is available (Linux). Compiling the circuit about one
+# buyer for requests of 16,384 bytes grew by about 1.5 GB a second to a peak of 28,123,104 kB
+# resident (26.8 GiB) on a Linux x86_64 machine with 30 GiB (1 Dec 2026, issue #3), which brought
+# that machine close to locking up. On a 16 GB Apple M3 the same compile finished with a peak
+# memory footprint of 26.4 GB, 6.0 GB resident and the rest in the compressor and in swap: free
+# disk fell from 32 to 14 GB (2 Dec 2026, measured by Rohat Kahraman, issue #3). Sizes here are in
+# GiB, as free_disk_gb counts them. Where the host reports memory, room counts as available memory
+# plus free swap: the compile is not started with less than it took, and every compile is stopped
+# when that room falls under MEMORY_FLOOR_GB. Where it does not (macOS), the compiler's memory goes
+# to swap on the disk, so the circuit asks for free disk instead, from DISK_TO_COMPILE_GB: what the
+# one finished run started with, since the compile used about 18 GB of it and a compile is stopped
+# under DISK_FLOOR_GB (with less, it would start and then fail instead of being skipped).
+MEMORY_FLOOR_GB = 2
+MEMORY_TO_COMPILE_GB = {"debtor_k2_m16384": 27}
+DISK_TO_COMPILE_GB = {"debtor_k2_m16384": 32}
 
 
 def free_disk_gb():
     return shutil.disk_usage(ROOT).free / 2 ** 30
+
+
+def free_memory_gb(meminfo="/proc/meminfo"):
+    """Memory available to a new process plus free swap (MemAvailable and SwapFree in
+    /proc/meminfo), or None where the host does not report it."""
+    try:
+        with open(meminfo) as f:
+            fields = dict(line.split(":", 1) for line in f if ":" in line)
+        swap = int(fields["SwapFree"].split()[0]) if "SwapFree" in fields else 0
+        return (int(fields["MemAvailable"].split()[0]) + swap) / 2 ** 20
+    except (OSError, ValueError, IndexError, KeyError):
+        return None
 
 
 def compiled(name):
@@ -99,8 +130,16 @@ def compiled(name):
         target = os.path.join(pkg(name), "target", f"{name}.json")
         room = ROOM_TO_COMPILE_GB.get(name)
         if room and not os.path.exists(target) and free_disk_gb() < room:
-            raise StepFailed(f"compiling {name}: not started, {free_disk_gb():.0f} GB of disk are free and this circuit "
-                             f"asks for {room} (the compiler's memory goes to swap)")
+            raise NoRoom(f"compiling {name}: not started, {free_disk_gb():.0f} GB of disk are free and this circuit "
+                         f"asks for {room} (the compiler's memory goes to swap)")
+        memory, available = MEMORY_TO_COMPILE_GB.get(name), free_memory_gb()
+        if memory and not os.path.exists(target) and available is not None and available < memory:
+            raise NoRoom(f"compiling {name}: not started, {available:.0f} GB of memory and swap are available "
+                         f"and this circuit was seen to take {memory}")
+        disk = DISK_TO_COMPILE_GB.get(name)
+        if disk and not os.path.exists(target) and available is None and free_disk_gb() < disk:
+            raise NoRoom(f"compiling {name}: not started, {free_disk_gb():.0f} GB of disk are free and this circuit "
+                         f"asks for {disk} where the host does not report memory (the compiler's memory goes to swap)")
         # Only this process's own compiler is stopped, never another one by name.
         p = subprocess.Popen(["nargo", "compile"], cwd=pkg(name), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         while True:
@@ -113,6 +152,11 @@ def compiled(name):
                     p.communicate()
                     raise StepFailed(f"compiling {name}: stopped, free disk fell under {DISK_FLOOR_GB} GB "
                                      "(the compiler's memory was going to swap)")
+                available = free_memory_gb()
+                if available is not None and available < MEMORY_FLOOR_GB:
+                    p.kill()
+                    p.communicate()
+                    raise StepFailed(f"compiling {name}: stopped, available memory and swap fell under {MEMORY_FLOOR_GB} GB")
         if p.returncode != 0:
             lines = (err.strip() or out.strip()).splitlines()
             raise StepFailed(f"compiling {name}: {lines[-1] if lines else ''}")
