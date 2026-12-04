@@ -191,3 +191,19 @@ fn test_rejects_an_unused_slot() {
     let (used, side, hashes, sums) = path(false, left, 400);
     let _ = locate([13, 0], [600, 0], 1, used, side, hashes, sums, root, 0, 0, R_POINT_0);
 }
+
+// Review of 4 Dec 2026: the two refusals below had no test.
+
+#[test(should_fail_with = "spot: this is not the commitment in that slot")]
+fn test_rejects_the_commitment_of_another_slot() {
+    let (_, right, root) = test_tree();
+    let (used, side, hashes, sums) = path(true, right, 600);
+    let _ = locate([11, 12], [300, 100], 0, used, side, hashes, sums, root, 12, 300, R_POINT_0);
+}
+
+#[test(should_fail_with = "spot: no such slot")]
+fn test_rejects_a_slot_past_the_leaf() {
+    let (_, right, root) = test_tree();
+    let (used, side, hashes, sums) = path(true, right, 600);
+    let _ = locate([11, 12], [300, 100], 2, used, side, hashes, sums, root, 11, 300, R_POINT_0);
+}

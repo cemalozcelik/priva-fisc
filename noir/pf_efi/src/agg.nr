@@ -407,3 +407,27 @@ fn test_leaf_keys_commitment_binds_every_place() {
     assert(c != leaf_keys_commitment([11, 12, 13, 15])); // and so does a place no leaf may use
     assert(c != leaf_keys_commitment([11, 12, 13, 13]));
 }
+
+// Review of 4 Dec 2026: the refusals below had no test.
+
+#[test(should_fail_with = "join: mixed business units")]
+fn test_join_rejects_another_unit() {
+    let right = run_from_fields([10, 11, 20, 6, 8, 100, 5, 2, 3, 4, 9, 0]);
+    let _ = join_runs(run_of(1, 9, 0), right);
+}
+
+#[test(should_fail_with = "join: mixed devices")]
+fn test_join_rejects_another_device() {
+    let right = run_from_fields([10, 11, 20, 7, 9, 100, 5, 2, 3, 4, 9, 0]);
+    let _ = join_runs(run_of(1, 9, 0), right);
+}
+
+#[test(should_fail_with = "sorted: more codes than this circuit holds")]
+fn test_sorted_list_rejects_more_codes_than_slots() {
+    let _ = check_sorted([3, 5, 7], 4, 1);
+}
+
+#[test(should_fail_with = "sorted: a receipt is used twice")]
+fn test_sorted_list_rejects_a_step_down() {
+    let _ = check_sorted([3, 9, 5, 0], 3, 1);
+}

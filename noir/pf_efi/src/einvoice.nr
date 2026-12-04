@@ -527,3 +527,55 @@ fn test_rejects_another_message() {
     doc[8] = 88;
     let _ = answer_day(ALBANIA_EINVOICES, doc);
 }
+
+// Review of 4 Dec 2026: the refusals of the readers below had no test. (The refusals of
+// prove_open_einvoices need a signed answer; tools/efi/test_einvoice.py makes those.)
+
+#[test(should_fail_with = "einvoice: tab or line break at tag level")]
+fn test_rejects_line_break_at_tag_level() {
+    let _ = read_einvoice(ALBANIA_EINVOICES, answer("<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"\n></Einvoice>"), T_LIST);
+}
+
+#[test(should_fail_with = "einvoice: a tax number is not 10 characters")]
+fn test_rejects_a_tax_number_of_eleven_characters() {
+    let _ = read_einvoice(ALBANIA_EINVOICES, answer("<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001AB\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>"), T_LIST);
+}
+
+#[test(should_fail_with = "einvoice: EIC is not 36 characters")]
+fn test_rejects_a_longer_eic() {
+    let _ = read_einvoice(ALBANIA_EINVOICES, answer("<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5bc\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>"), T_LIST);
+}
+
+#[test(should_fail_with = "einvoice: a start tag does not close inside the scan window")]
+fn test_rejects_a_start_tag_longer_than_the_window() {
+    let _ = read_einvoice(ALBANIA_EINVOICES, answer("<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\" Note=\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"></Einvoice>"), T_LIST);
+}
+
+#[test(should_fail_with = "einvoice: element too close to the end of the array")]
+fn test_rejects_an_offset_near_the_end_of_the_array() {
+    let _ = read_einvoice(ALBANIA_EINVOICES, answer("<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>"), 2048 - 100);
+}
+
+#[test(should_fail_with = "einvoice: namespace declaration on the header")]
+fn test_rejects_namespace_declaration_on_the_header() {
+    let doc = answer_with(" SendDateTime=\"2026-11-15T10:20:30Z\" xmlns=\"urn:x\"></ns2:Header><Einvoices>", "<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>");
+    let _ = answer_day(ALBANIA_EINVOICES, doc);
+}
+
+#[test(should_fail_with = "einvoice: the element name is not followed by an attribute")]
+fn test_rejects_a_header_without_attributes() {
+    let doc = answer_with("></ns2:Header><Einvoices>", "<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>");
+    let _ = answer_day(ALBANIA_EINVOICES, doc);
+}
+
+#[test(should_fail_with = "einvoice: SendDateTime is not a date and a time")]
+fn test_rejects_a_date_with_slashes() {
+    let doc = answer_with(" SendDateTime=\"2026/11/15T10:20:30Z\"></ns2:Header><Einvoices>", "<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>");
+    let _ = answer_day(ALBANIA_EINVOICES, doc);
+}
+
+#[test(should_fail_with = "einvoice: day out of range")]
+fn test_rejects_day_32() {
+    let doc = answer_with(" SendDateTime=\"2026-11-32T10:20:30Z\"></ns2:Header><Einvoices>", "<Einvoice Amount=\"1250.00\" BuyerTin=\"K00000001A\" DocNumber=\"123-2026\" DocType=\"380\" DueDateTime=\"2026-12-10T15:45:24+01:00\" EIC=\"0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b\" PartyType=\"SELLER\" RecDateTime=\"2026-11-10T15:45:24+01:00\" SellerTin=\"L00000002B\" Status=\"ACCEPTED\"></Einvoice>");
+    let _ = answer_day(ALBANIA_EINVOICES, doc);
+}

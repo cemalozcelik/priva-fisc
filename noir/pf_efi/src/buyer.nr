@@ -313,3 +313,16 @@ fn test_rejects_buyer_after_the_signed_bytes() {
     );
     let _ = buyer_of_signed_request(doc, 40);
 }
+
+// Review of 4 Dec 2026: the two refusals below had no test.
+
+#[test(should_fail_with = "buyer: tab or line break at tag level")]
+fn test_rejects_line_break_at_tag_level() {
+    let _ = extract_buyer(doc_of("<Invoice><Buyer IDNum=\"12345678\" IDType=\"TIN\"\n></Buyer></Invoice>"));
+}
+
+#[test(should_fail_with = "buyer: document longer than the circuit allows")]
+fn test_rejects_a_length_over_the_array() {
+    let doc = doc_of("<Invoice><Buyer IDNum=\"12345678\" IDType=\"TIN\"></Buyer><Items></Items></Invoice></RegisterInvoiceRequest>");
+    let _ = buyer_of_signed_request(doc, 1025);
+}
